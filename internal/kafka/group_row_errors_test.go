@@ -19,6 +19,7 @@ import (
 	"github.com/twmb/franz-go/pkg/kadm"
 	"github.com/twmb/franz-go/pkg/kerr"
 	"github.com/twmb/franz-go/pkg/kfake"
+	"github.com/twmb/franz-go/pkg/kgo"
 	"github.com/twmb/franz-go/pkg/kmsg"
 
 	"github.com/FinkeFlo/kafkito/internal/config"
@@ -95,9 +96,10 @@ func TestBuildTopicConsumers_PrivateRowErrorsNameNoAddress(t *testing.T) {
 }
 
 // rowErrorCluster is a private cluster on a kfake broker with topic "orders"
-// and a committed offset of group "billing" on it. The first OffsetFetch
-// request drops the connection, and every dial after that is refused with
-// an error naming rowDialAddr.
+// and group "billing", whose one member is assigned the topic and has
+// consumed from it. From then on the first OffsetFetch request drops the
+// connection, and every dial of the cluster's client after that is refused
+// with an error naming rowDialAddr.
 func rowErrorCluster(t *testing.T) (*Registry, string) {
 	t.Helper()
 	c, err := kfake.NewCluster(kfake.NumBrokers(1), kfake.SeedTopics(1, "orders"))
@@ -121,15 +123,22 @@ func rowErrorCluster(t *testing.T) (*Registry, string) {
 	name, err := reg.UseAdhoc(config.ClusterConfig{Brokers: c.ListenAddrs()})
 	require.NoError(t, err)
 
+	// The member joins, fetches its offsets and consumes one record before
+	// the OffsetFetch below is armed, so only the cluster's client meets it.
+	member, err := kgo.NewClient(
+		kgo.SeedBrokers(c.ListenAddrs()...),
+		kgo.ConsumerGroup("billing"),
+		kgo.ConsumeTopics("orders"),
+		kgo.DisableAutoCommit(),
+	)
+	require.NoError(t, err)
+	t.Cleanup(member.Close)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	adm, err := reg.Admin(name)
-	require.NoError(t, err)
-	var offs kadm.Offsets
-	offs.AddOffset("orders", 0, 0, -1)
-	committed, err := adm.CommitOffsets(ctx, "billing", offs)
-	require.NoError(t, err)
-	require.NoError(t, committed.Error())
+	require.NoError(t, member.ProduceSync(ctx, &kgo.Record{Topic: "orders", Value: []byte("v")}).FirstErr())
+	fetches := member.PollRecords(ctx, 1)
+	require.NoError(t, fetches.Err())
+	require.Equal(t, 1, fetches.NumRecords())
 
 	c.ControlKey(int16(kmsg.OffsetFetch), func(kmsg.Request) (kmsg.Response, error, bool) {
 		refuse.Store(true)
