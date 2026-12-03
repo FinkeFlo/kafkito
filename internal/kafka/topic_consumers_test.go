@@ -188,7 +188,7 @@ func TestBuildTopicConsumers(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			got := buildTopicConsumers(context.Background(), tc.inputs, tc.ends, tc.endsKnown, tc.fetch)
+			got := buildTopicConsumers(context.Background(), tc.inputs, tc.ends, tc.endsKnown, tc.fetch, false)
 			require.Equal(t, tc.want, got)
 		})
 	}

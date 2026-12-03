@@ -229,12 +229,22 @@ func classifyErr(err error) string {
 	return err.Error()
 }
 
-// capabilityErr is classifyErr for a failed capability probe. On a private
-// cluster any other error than a broker error code or an empty broker list
-// is a connection error and becomes the fixed text of its class (see
-// connerr), which never names an address.
+// capabilityErr is errLabel for a failed capability probe; an empty broker
+// list keeps its own text on every cluster.
 func capabilityErr(err error, private bool) string {
-	if _, isCode := errors.AsType[*kerr.Error](err); private && !isCode && !errors.Is(err, errNoBrokersReturned) {
+	if errors.Is(err, errNoBrokersReturned) {
+		return classifyErr(err)
+	}
+	return errLabel(err, private)
+}
+
+// errLabel is classifyErr for a text a 200 response carries per item: a
+// capability probe, a group of the group list or a consumer of a topic. On
+// a private cluster any other error than a broker error code is a
+// connection error and becomes the fixed text of its class (see connerr),
+// which never names an address.
+func errLabel(err error, private bool) string {
+	if _, isCode := errors.AsType[*kerr.Error](err); private && err != nil && !isCode {
 		return connerr.Message(err)
 	}
 	return classifyErr(err)
