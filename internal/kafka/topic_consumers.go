@@ -45,7 +45,9 @@ type topicConsumerInput struct {
 }
 
 // offsetFetcher fetches committed offsets of one group for the target topic,
-// keyed by partition. A non-nil error is recorded as the group's Error.
+// keyed by partition. Partitions without a commit are left out. A non-nil
+// error is recorded as the group's Error when the group has an assignment or
+// a describe error; otherwise the group is dropped.
 type offsetFetcher func(ctx context.Context, group string) (map[int32]int64, error)
 
 // ListTopicConsumers returns the consumer groups currently reading from the
@@ -57,9 +59,12 @@ type offsetFetcher func(ctx context.Context, group string) (map[int32]int64, err
 //     concurrency cap of 8.
 //   - ListEndOffsets is called once per request and the result is reused for
 //     lag computation.
-//   - Partial errors (e.g. one group cannot be described or its offsets
-//     fetched) are surfaced via TopicConsumer.Error; the call only returns an
-//     error for cluster-level failures.
+//   - Groups without an active assignment (Empty, rebalancing) are listed
+//     only when they committed offsets on the topic.
+//   - Partial errors (e.g. one group cannot be described, or the offsets of
+//     an assigned group cannot be fetched) are surfaced via
+//     TopicConsumer.Error; the call only returns an error for cluster-level
+//     failures.
 //
 // TODO(perf): Kafka has no native reverse-lookup from topic to groups. For
 // clusters with thousands of groups this scales O(n) per request; consider an
@@ -118,10 +123,13 @@ func (r *Topics) ListTopicConsumers(ctx context.Context, cluster, topic string) 
 			return nil, ferr
 		}
 		out := map[int32]int64{}
-		// Walk all partitions of the target topic in the response.
+		// Walk all partitions of the target topic in the response. kadm
+		// pre-fills every partition of the requested topic with offset -1
+		// and only replaces it where the group really committed, so a
+		// negative offset means "no commit" and must not count as one.
 		if topics, ok := resp[topic]; ok {
 			for partition, oe := range topics {
-				if oe.Err != nil {
+				if oe.Err != nil || oe.At < 0 {
 					continue
 				}
 				out[partition] = oe.At
@@ -205,7 +213,11 @@ func candidatesFromKadm(topic string, listed kadm.ListedGroups, described kadm.D
 //   - it has committed offsets for the target topic (covers groups that are
 //     currently rebalancing or temporarily Empty — the active member→topic
 //     mapping may be gone, but the committed offsets still witness that the
-//     group reads this topic).
+//     group reads this topic). Negative offsets mean "no commit" and do not
+//     count.
+//
+// A candidate without assignments whose offset fetch failed is dropped: the
+// error proves nothing about the target topic.
 //
 // When a candidate has no active assignments the partitions are derived from
 // the committed-offset fetch so that lag can still be computed for the
@@ -227,18 +239,22 @@ func buildTopicConsumers(
 			committed, ferr := fetch(gctx, c.GroupID)
 
 			assigned := c.AssignedPartitions
-			if len(assigned) == 0 && ferr == nil && len(committed) > 0 {
-				assigned = make([]int32, 0, len(committed))
-				for p := range committed {
+			if len(assigned) == 0 && ferr == nil {
+				for p, at := range committed {
+					if at < 0 {
+						continue // no commit on this partition
+					}
 					assigned = append(assigned, p)
 				}
 				sort.Slice(assigned, func(i, j int) bool { return assigned[i] < assigned[j] })
 			}
 
-			// Drop candidates that have no signal at all that they read from
-			// the target topic: no active assignment, no committed offsets,
-			// and no describe error worth surfacing.
-			if len(assigned) == 0 && c.DescribeErr == "" && ferr == nil {
+			// Drop candidates that have no signal that they read from the
+			// target topic: no active assignment, no committed offset and no
+			// describe error worth surfacing. A failed offset fetch is no
+			// such signal: without an assignment it says nothing about this
+			// topic, and listing it would put unrelated groups on the page.
+			if len(assigned) == 0 && c.DescribeErr == "" {
 				return nil
 			}
 
