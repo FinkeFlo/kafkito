@@ -183,6 +183,50 @@ func TestBuildTopicConsumers(t *testing.T) {
 				{GroupID: "paused", State: "Empty", Members: 0, PartitionsAssigned: []int32{0, 1}, Lag: 5, LagKnown: true},
 			},
 		},
+		{
+			// kadm reports -1 for every partition without a commit; such a
+			// group never read the topic and must not be listed.
+			name: "rebalancing_group_with_only_placeholder_offsets_excluded",
+			inputs: []topicConsumerInput{
+				{GroupID: "other-topic-group", State: "PreparingRebalance", AssigningMembers: 0, AssignedPartitions: nil},
+			},
+			ends:      map[int32]int64{0: 100, 1: 100},
+			endsKnown: true,
+			fetch: okFetcher(map[string]map[int32]int64{
+				"other-topic-group": {0: -1, 1: -1},
+			}),
+			want: []TopicConsumer{},
+		},
+		{
+			// Only partitions with a real commit count; the placeholder
+			// partition is neither listed nor turns the lag unknown.
+			name: "empty_group_partial_commits_lists_committed_partitions_only",
+			inputs: []topicConsumerInput{
+				{GroupID: "paused", State: "Empty", AssigningMembers: 0, AssignedPartitions: nil},
+			},
+			ends:      map[int32]int64{0: 10, 1: 20},
+			endsKnown: true,
+			fetch: okFetcher(map[string]map[int32]int64{
+				"paused": {0: 4, 1: -1},
+			}),
+			want: []TopicConsumer{
+				{GroupID: "paused", State: "Empty", Members: 0, PartitionsAssigned: []int32{0}, Lag: 6, LagKnown: true},
+			},
+		},
+		{
+			// Without an assignment a failed offset fetch says nothing about
+			// the target topic, so the group is not listed.
+			name: "empty_group_with_fetch_error_excluded",
+			inputs: []topicConsumerInput{
+				{GroupID: "unrelated", State: "Empty", AssigningMembers: 0, AssignedPartitions: nil},
+			},
+			ends:      map[int32]int64{0: 10},
+			endsKnown: true,
+			fetch: func(_ context.Context, _ string) (map[int32]int64, error) {
+				return nil, errors.New("not authorized")
+			},
+			want: []TopicConsumer{},
+		},
 	}
 
 	for _, tc := range cases {
