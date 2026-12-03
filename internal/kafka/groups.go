@@ -72,6 +72,7 @@ func (r *Groups) ListGroups(ctx context.Context, cluster string) ([]GroupInfo, e
 	}
 	names := listed.Groups()
 	out := make([]GroupInfo, 0, len(names))
+	private := config.IsAdhocClusterName(cluster)
 	if len(names) == 0 {
 		return out, nil
 	}
@@ -90,7 +91,7 @@ func (r *Groups) ListGroups(ctx context.Context, cluster string) ([]GroupInfo, e
 		}
 		if d, ok := described[name]; ok {
 			if d.Err != nil {
-				g.Error = d.Err.Error()
+				g.Error = errLabel(d.Err, private)
 			} else {
 				if g.State == "" {
 					g.State = d.State
@@ -117,7 +118,7 @@ func (r *Groups) ListGroups(ctx context.Context, cluster string) ([]GroupInfo, e
 		if lerr != nil {
 			// Preserve any previously set error but prefer the describe error.
 			if g.Error == "" {
-				g.Error = classifyErr(lerr)
+				g.Error = errLabel(lerr, private)
 			}
 		} else {
 			g.Lag = lag

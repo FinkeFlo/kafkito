@@ -75,6 +75,7 @@ func (r *Topics) ListTopicConsumers(ctx context.Context, cluster, topic string) 
 	if err != nil {
 		return nil, err
 	}
+	private := config.IsAdhocClusterName(cluster)
 
 	md, err := adm.Metadata(ctx, topic)
 	if err != nil {
@@ -99,7 +100,7 @@ func (r *Topics) ListTopicConsumers(ctx context.Context, cluster, topic string) 
 		return nil, fmt.Errorf("describe groups for topic %q on cluster %q: %w", topic, config.PublicClusterName(cluster), err)
 	}
 
-	candidates := candidatesFromKadm(topic, listed, described)
+	candidates := candidatesFromKadm(topic, listed, described, private)
 	if len(candidates) == 0 {
 		return []TopicConsumer{}, nil
 	}
@@ -138,12 +139,12 @@ func (r *Topics) ListTopicConsumers(ctx context.Context, cluster, topic string) 
 		return out, nil
 	}
 
-	return buildTopicConsumers(ctx, candidates, endsByPartition, endsKnown, fetcher), nil
+	return buildTopicConsumers(ctx, candidates, endsByPartition, endsKnown, fetcher, private), nil
 }
 
 // candidatesFromKadm extracts kadm-typed group descriptions into kadm-free
 // inputs that contain only what the business logic needs.
-func candidatesFromKadm(topic string, listed kadm.ListedGroups, described kadm.DescribedGroups) []topicConsumerInput {
+func candidatesFromKadm(topic string, listed kadm.ListedGroups, described kadm.DescribedGroups, private bool) []topicConsumerInput {
 	out := make([]topicConsumerInput, 0, len(described))
 	for name, d := range described {
 		state := d.State
@@ -197,7 +198,7 @@ func candidatesFromKadm(topic string, listed kadm.ListedGroups, described kadm.D
 			AssignedPartitions: parts,
 		}
 		if hasErr {
-			c.DescribeErr = classifyErr(d.Err)
+			c.DescribeErr = errLabel(d.Err, private)
 		}
 		out = append(out, c)
 	}
@@ -228,6 +229,7 @@ func buildTopicConsumers(
 	endsByPartition map[int32]int64,
 	endsKnown bool,
 	fetch offsetFetcher,
+	private bool,
 ) []TopicConsumer {
 	out := make([]TopicConsumer, 0, len(candidates))
 	g, gctx := errgroup.WithContext(ctx)
@@ -267,7 +269,7 @@ func buildTopicConsumers(
 			}
 			if ferr != nil {
 				if tc.Error == "" {
-					tc.Error = classifyErr(ferr)
+					tc.Error = errLabel(ferr, private)
 				}
 				mu.Lock()
 				out = append(out, tc)

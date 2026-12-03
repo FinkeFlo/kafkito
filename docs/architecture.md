@@ -153,6 +153,11 @@ in `error`:
 Each `broker_issues` entry carries its own class; its `host` and `port` are
 the ones the cluster advertises. The full error goes to the server log only.
 
+The same holds for the per-item `error` fields of a `200` response on a
+private cluster (the capability probes, the group list, the consumers of a
+topic): each is the description of a broker error code or the text of a
+connection class, never the error text of the client library.
+
 A cluster definition (the `X-Kafkito-Cluster` header, a Test connection
 body, a `dest_cluster_config`) names at most 50 brokers, checked before any
 host is resolved; more get `400 too many brokers (max 50)`, prefixed with
