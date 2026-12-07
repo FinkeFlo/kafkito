@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { Highlight } from "./Highlight";
 import { SearchablePicker } from "./SearchablePicker";
@@ -10,9 +11,11 @@ type Item = (typeof topics)[number];
 function Picker({
   onSelect,
   isSelected,
+  disabled,
 }: {
   onSelect: (i: Item) => void;
   isSelected?: (i: Item) => boolean;
+  disabled?: boolean;
 }) {
   return (
     <SearchablePicker
@@ -21,6 +24,7 @@ function Picker({
       getKey={(i) => i.name}
       onSelect={onSelect}
       isSelected={isSelected}
+      disabled={disabled}
       renderOption={(i, { rangesFor }) => <Highlight text={i.name} ranges={rangesFor("name")} />}
       renderTrigger={() => <span>Pick</span>}
       triggerLabel="Pick one"
@@ -53,7 +57,7 @@ describe("SearchablePicker", () => {
 
     await user.type(screen.getByRole("combobox"), "sales qas");
     expect(screen.getAllByRole("option")).toHaveLength(1);
-    expect(screen.getByText("1 of 3")).toBeTruthy();
+    expect(screen.getByRole("status")).toHaveTextContent("1 of 3");
 
     await user.keyboard("{Enter}");
     expect(onSelect).toHaveBeenCalledWith({ name: "sales.qas.v1" });
@@ -99,6 +103,62 @@ describe("SearchablePicker", () => {
     render(<Picker onSelect={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "Pick one" }));
     await user.click(document.body);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it("keeps Escape from reaching document listeners", async () => {
+    const user = userEvent.setup();
+    const onDocKey = vi.fn();
+    document.addEventListener("keydown", onDocKey);
+    render(<Picker onSelect={vi.fn()} />);
+    await user.click(screen.getByRole("button", { name: "Pick one" }));
+    await user.keyboard("{Escape}");
+    document.removeEventListener("keydown", onDocKey);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(onDocKey).not.toHaveBeenCalled();
+  });
+
+  it("closes with Escape after Shift+Tab back to the trigger", async () => {
+    const user = userEvent.setup();
+    render(<Picker onSelect={vi.fn()} />);
+    const trigger = screen.getByRole("button", { name: "Pick one" });
+    await user.click(trigger);
+    await user.tab({ shift: true });
+    expect(document.activeElement).toBe(trigger);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it("reaches the footer with Tab and closes when focus leaves", async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <Picker onSelect={vi.fn()} />
+        <button type="button">Elsewhere</button>
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: "Pick one" }));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Footer action" }));
+    await user.tab();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps focus on the trigger when the pick disables it", async () => {
+    const user = userEvent.setup();
+    function Stateful() {
+      const [full, setFull] = useState(false);
+      return <Picker onSelect={() => setFull(true)} disabled={full} />;
+    }
+    render(<Stateful />);
+    const trigger = screen.getByRole("button", { name: "Pick one" });
+    await user.click(trigger);
+    await user.keyboard("{Enter}");
+    expect(trigger).toHaveAttribute("aria-disabled", "true");
+    expect(document.activeElement).toBe(trigger);
+    await user.click(trigger);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 

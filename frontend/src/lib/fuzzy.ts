@@ -96,8 +96,12 @@ export function fuzzyFilter<T>(items: T[], opts: UseFuzzyOptions<T>): FuzzyResul
 
 export function useFuzzy<T>(items: T[], opts: UseFuzzyOptions<T>): FuzzyResult<T> {
   const { keys, query, threshold, minMatchCharLength } = opts;
+  // Callers pass inline arrays like `keys: ["name"]`; compare them by content
+  // so a re-render does not rebuild the Fuse index.
+  const keysKey = keys.join("\u0000");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keys is tracked by content via keysKey
   return useMemo(
     () => fuzzyFilter(items, { keys, query, threshold, minMatchCharLength }),
-    [items, keys, query, threshold, minMatchCharLength],
+    [items, keysKey, query, threshold, minMatchCharLength],
   );
 }

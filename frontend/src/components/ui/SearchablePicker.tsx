@@ -1,7 +1,7 @@
-import { Search } from "lucide-react";
 import { clsx } from "clsx";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useFuzzy, type HighlightRange } from "@/lib/fuzzy";
+import { SearchInput } from "./SearchInput";
 
 export interface PickerOptionState {
   active: boolean;
@@ -20,9 +20,14 @@ export interface SearchablePickerProps<T> {
   /** Marks the current value: it gets the selected style and is active on open. */
   isSelected?: (item: T) => boolean;
   /** Trigger button content; `className` and the chevron are the caller's. */
-  renderTrigger: (open: boolean) => ReactNode;
+  renderTrigger: () => ReactNode;
   triggerLabel: string;
+  /** Style the disabled state with `aria-disabled:` variants. */
   triggerClassName: string;
+  /**
+   * Rendered as `aria-disabled`, not `disabled`, so the trigger keeps focus
+   * when a pick disables it (for example, the last free slot was taken).
+   */
   disabled?: boolean;
   describedBy?: string;
   popoverLabel: string;
@@ -69,11 +74,8 @@ export function SearchablePicker<T>({
   const optionId = (i: number) => `${baseId}-opt-${i}`;
 
   const fuzzy = useFuzzy(items, { keys, query });
+  const visible = fuzzy.results;
   const filtering = query.trim() !== "";
-  const visible = useMemo(
-    () => (filtering ? fuzzy.results : items),
-    [filtering, fuzzy.results, items],
-  );
   const active = Math.min(activeIdx, Math.max(visible.length - 1, 0));
 
   const close = (returnFocus: boolean) => {
@@ -98,18 +100,8 @@ export function SearchablePicker<T>({
         close(false);
       }
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        close(true);
-      }
-    };
     document.addEventListener("mousedown", onClick);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onClick);
-      document.removeEventListener("keydown", onKey);
-    };
+    return () => document.removeEventListener("mousedown", onClick);
   }, [open]);
 
   useEffect(() => {
@@ -137,9 +129,16 @@ export function SearchablePicker<T>({
       e.preventDefault();
       const target = visible[active];
       if (target) choose(target);
-    } else if (e.key === "Tab") {
-      close(false);
     }
+  };
+
+  // Escape is handled on the trigger and the popover, not on `document`, so it
+  // closes only this picker, also after Shift+Tab from the popover to the trigger.
+  const onEscape = (e: React.KeyboardEvent) => {
+    if (!open || e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    close(true);
   };
 
   return (
@@ -147,8 +146,13 @@ export function SearchablePicker<T>({
       <button
         ref={triggerRef}
         type="button"
-        disabled={disabled}
-        onClick={() => (open ? close(false) : openPopover())}
+        aria-disabled={disabled || undefined}
+        onClick={() => {
+          if (disabled) return;
+          if (open) close(false);
+          else openPopover();
+        }}
+        onKeyDown={onEscape}
         aria-label={triggerLabel}
         aria-describedby={describedBy}
         aria-haspopup="dialog"
@@ -156,7 +160,7 @@ export function SearchablePicker<T>({
         aria-controls={open ? `${baseId}-popover` : undefined}
         className={triggerClassName}
       >
-        {renderTrigger(open)}
+        {renderTrigger()}
       </button>
 
       {open && (
@@ -165,6 +169,14 @@ export function SearchablePicker<T>({
           id={`${baseId}-popover`}
           role="dialog"
           aria-label={popoverLabel}
+          onKeyDown={onEscape}
+          onBlur={(e) => {
+            // Close when Tab or a click moves focus elsewhere; a null target is a
+            // click on a non-focusable option, which the mousedown handler covers.
+            const next = e.relatedTarget;
+            if (next && !e.currentTarget.contains(next) && next !== triggerRef.current)
+              close(false);
+          }}
           className="absolute right-0 top-full z-30 mt-2 w-80 rounded-xl border border-border bg-panel p-1.5 shadow-xl"
         >
           {title && (
@@ -172,37 +184,33 @@ export function SearchablePicker<T>({
               {title}
             </div>
           )}
-          <div className="mb-1 flex items-center gap-2 rounded-md border border-border bg-subtle px-2 py-1.5">
-            <Search className="h-3.5 w-3.5 shrink-0 text-muted" aria-hidden />
-            <input
-              ref={searchRef}
-              type="text"
-              role="combobox"
-              aria-expanded
-              aria-controls={listId}
-              aria-autocomplete="list"
-              aria-activedescendant={visible.length ? optionId(active) : undefined}
-              aria-label={searchLabel}
-              value={query}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setActiveIdx(0);
-              }}
-              onKeyDown={onSearchKeyDown}
-              placeholder={searchPlaceholder}
-              className="w-full min-w-0 bg-transparent text-sm text-text placeholder:text-muted"
-            />
-          </div>
-          <div
-            role="status"
-            aria-live="polite"
-            className="px-2 pb-1 text-[11px] tabular-nums text-muted"
-          >
-            {visible.length === 0
-              ? emptyText
-              : filtering
-                ? `${visible.length} of ${items.length}`
-                : null}
+          <SearchInput
+            value={query}
+            onChange={(q) => {
+              setQuery(q);
+              setActiveIdx(0);
+            }}
+            placeholder={searchPlaceholder}
+            ariaLabel={searchLabel}
+            count={{ visible: visible.length, total: items.length }}
+            shortcut={false}
+            className="mb-1 h-8 min-w-0 flex-none bg-subtle px-2"
+            inputRef={searchRef}
+            inputProps={{
+              role: "combobox",
+              "aria-expanded": true,
+              "aria-controls": listId,
+              "aria-autocomplete": "list",
+              "aria-activedescendant": visible.length ? optionId(active) : undefined,
+              onKeyDown: onSearchKeyDown,
+            }}
+          />
+          <div role="status" aria-live="polite" className="px-2 text-[11px] text-muted">
+            {visible.length === 0 ? (
+              <p className="pb-1">{emptyText}</p>
+            ) : (
+              filtering && <span className="sr-only">{`${visible.length} of ${items.length}`}</span>
+            )}
           </div>
           <div
             id={listId}
@@ -225,8 +233,7 @@ export function SearchablePicker<T>({
                   onClick={() => choose(item)}
                   className={clsx(
                     "flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-text transition-colors",
-                    selected && "bg-accent-subtle",
-                    i === active && "bg-hover",
+                    i === active ? "bg-hover" : selected && "bg-accent-subtle",
                   )}
                 >
                   {renderOption(item, {

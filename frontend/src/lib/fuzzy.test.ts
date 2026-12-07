@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest";
-import { fuzzyFilter } from "./fuzzy";
+import { renderHook } from "@testing-library/react";
+import { fuzzyFilter, useFuzzy } from "./fuzzy";
 
 interface Item {
   name: string;
@@ -138,5 +139,16 @@ describe("fuzzyFilter", () => {
   it("rangesFor returns [] when the query is empty", () => {
     const res = run(topics, "");
     expect(res.rangesFor(topics[0], "name")).toEqual([]);
+  });
+});
+
+describe("useFuzzy", () => {
+  it("keeps the result across re-renders with an inline keys array", () => {
+    const { result, rerender } = renderHook(() =>
+      useFuzzy(topics, { keys: ["name"], query: "sales" }),
+    );
+    const first = result.current;
+    rerender();
+    expect(result.current).toBe(first);
   });
 });

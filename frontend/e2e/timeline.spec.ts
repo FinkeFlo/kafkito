@@ -60,8 +60,9 @@ test.describe("Message timeline", () => {
 
     await page.getByRole("button", { name: "Compare" }).click();
     await page.getByRole("button", { name: "Add topic to comparison" }).click();
-    await page.getByRole("combobox", { name: "Search topics to compare" }).fill(other.slice(1));
-    await page.getByRole("option", { name: other }).click();
+    // Two words, both must match: exercises the fuzzy AND search.
+    await page.getByRole("combobox", { name: "Search topics to compare" }).fill("walk large");
+    await page.getByRole("option", { name: other, exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`compare=${other}`));
 
     // One panel per topic, and one matrix column per topic.

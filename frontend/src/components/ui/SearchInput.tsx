@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { type InputHTMLAttributes, type Ref, useEffect, useImperativeHandle, useRef } from "react";
 import { Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +14,13 @@ export interface SearchInputProps {
   className?: string;
   /** ARIA label if the input has no visible label. */
   ariaLabel?: string;
+  /** Ref to the inner `<input>`, e.g. to focus it. */
+  inputRef?: Ref<HTMLInputElement>;
+  /** Extra attributes for the inner `<input>` (combobox roles, `onKeyDown`). */
+  inputProps?: Omit<
+    InputHTMLAttributes<HTMLInputElement>,
+    "value" | "onChange" | "placeholder" | "className" | "type"
+  >;
 }
 
 /**
@@ -30,8 +37,11 @@ export function SearchInput({
   shortcut = true,
   className,
   ariaLabel,
+  inputRef,
+  inputProps,
 }: SearchInputProps) {
   const ref = useRef<HTMLInputElement>(null);
+  useImperativeHandle(inputRef, () => ref.current as HTMLInputElement, []);
 
   useEffect(() => {
     if (!shortcut) return;
@@ -64,6 +74,7 @@ export function SearchInput({
     >
       <Search className="h-3.5 w-3.5 shrink-0 text-subtle-text" aria-hidden />
       <input
+        {...inputProps}
         ref={ref}
         type="text"
         value={value}
