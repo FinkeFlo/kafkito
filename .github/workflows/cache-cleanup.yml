@@ -4,11 +4,12 @@ name: Cache cleanup
 # GitHub would only evict them after seven days without access, and until
 # then they count against the 10 GB cache limit of the repository.
 #
-# pull_request_target so that fork PRs get a token that may delete caches.
-# The job checks out no code and runs nothing from the pull request; the only
-# input is the PR number.
+# pull_request, not pull_request_target: GitHub blocks pull_request_target on
+# public repositories by default. The job checks out no code; the only input
+# is the PR number. Fork PRs get a read-only token here, so the job skips them
+# and leaves their caches to GitHub's seven-day eviction.
 on:
-  pull_request_target:
+  pull_request:
     types: [closed]
 
 permissions:
@@ -16,6 +17,7 @@ permissions:
 
 jobs:
   delete-pr-caches:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     steps:
       - name: Delete the caches of the pull request
