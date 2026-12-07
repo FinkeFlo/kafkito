@@ -129,25 +129,25 @@ export function CommandPalette() {
   const hasSR = activeInfo ? activeInfo.schema_registry : undefined;
 
   const topicsQ = useQuery({
-    ...topicQueries.list(activeCluster!),
+    ...topicQueries.list(activeCluster ?? ""),
     enabled: open && !!activeCluster,
   });
   const groupsQ = useQuery({
-    ...groupQueries.list(activeCluster!),
+    ...groupQueries.list(activeCluster ?? ""),
     enabled: open && !!activeCluster,
   });
   const brokersQ = useQuery({
-    ...brokerQueries.list(activeCluster!),
+    ...brokerQueries.list(activeCluster ?? ""),
     enabled: open && !!activeCluster,
   });
   const subjectsQ = useQuery({
-    ...schemaQueries.subjects(activeCluster!),
+    ...schemaQueries.subjects(activeCluster ?? ""),
     // Only probe the registry when we know the cluster has one; avoids a
     // guaranteed-404 flood for clusters without a Schema Registry.
     enabled: open && !!activeCluster && hasSR === true,
   });
   const usersQ = useQuery({
-    ...scramUserQueries.list(activeCluster!),
+    ...scramUserQueries.list(activeCluster ?? ""),
     enabled: open && !!activeCluster,
     // Best-effort: clusters without SCRAM (or with insufficient ACLs) return
     // an error; keep the palette quiet instead of retrying.

@@ -54,7 +54,6 @@ export function SearchInput({
   }, [shortcut]);
 
   const hasValue = value.length > 0;
-  const showCount = !!count && hasValue;
 
   return (
     <div
@@ -73,9 +72,9 @@ export function SearchInput({
         aria-label={ariaLabel}
         className="flex-1 bg-transparent text-sm text-text placeholder:text-subtle-text"
       />
-      {showCount && (
+      {count && hasValue && (
         <span className="shrink-0 text-[11px] tabular-nums text-muted">
-          {count!.visible} of {count!.total}
+          {count.visible} of {count.total}
         </span>
       )}
       {hasValue ? (
