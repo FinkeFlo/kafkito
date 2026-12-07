@@ -56,9 +56,8 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: [
       {
         type: "feature",
-        title: "Timeline: compare message volume with up to 6 other topics",
-        description:
-          "Same range for all topics, as small multiples or one overlay, with a grid of counts per slot.",
+        title: "Timeline: compare the volume of up to 6 topics",
+        description: "See how message volume develops across topics over the same range.",
       },
     ],
   },
