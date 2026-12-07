@@ -59,6 +59,11 @@ export const CHANGELOG: ChangelogEntry[] = [
         title: "Timeline compare: search topics with fuzzy matching",
         description: "Type to find a topic, like in the topic list and the cluster picker.",
       },
+      {
+        type: "feature",
+        title: "Cluster picker: highlighted matches and a match count",
+        description: "The search keeps focus while the arrow keys move through the clusters.",
+      },
     ],
   },
   {

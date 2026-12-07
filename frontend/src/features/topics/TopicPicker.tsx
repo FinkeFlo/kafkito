@@ -34,7 +34,7 @@ export function TopicPicker({
         </>
       )}
       triggerLabel="Add topic to comparison"
-      triggerClassName="inline-flex h-9 cursor-pointer items-center justify-between gap-2 rounded-md border border-border bg-panel pl-3 pr-2 text-xs text-text transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-panel"
+      triggerClassName="inline-flex h-9 cursor-pointer items-center justify-between gap-2 rounded-md border border-border bg-panel pl-3 pr-2 text-xs text-text transition-colors hover:bg-hover aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-panel"
       disabled={disabled}
       describedBy={describedBy}
       popoverLabel="Add topic to comparison"

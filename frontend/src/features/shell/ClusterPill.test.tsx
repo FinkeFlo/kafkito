@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
-import { render } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { ClusterListItem } from "@/lib/use-cluster";
 
 type UseClusterReturn = {
@@ -13,6 +14,14 @@ let mockState: UseClusterReturn;
 
 vi.mock("@/lib/use-cluster", () => ({
   useCluster: () => mockState,
+}));
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) => (
+    <a href="/settings/clusters" onClick={onClick}>
+      {children}
+    </a>
+  ),
 }));
 
 import { ClusterPill } from "./ClusterPill";
@@ -65,5 +74,24 @@ describe("ClusterPill reachability cue", () => {
     };
     const { getByRole } = render(<ClusterPill />);
     expect(getByRole("button", { name })).toBeInTheDocument();
+  });
+});
+
+describe("ClusterPill switching", () => {
+  it("switches to the cluster found by the search", async () => {
+    const user = userEvent.setup();
+    const setCluster = vi.fn();
+    mockState = {
+      cluster: "local",
+      clusters: [loadedCluster, { ...loadedCluster, name: "staging-eu" }],
+      setCluster,
+      isLoading: false,
+    };
+    render(<ClusterPill />);
+
+    await user.click(screen.getByRole("button", { name: "Cluster: local, reachable" }));
+    await user.type(screen.getByRole("combobox", { name: "Filter clusters" }), "staging");
+    await user.keyboard("{Enter}");
+    expect(setCluster).toHaveBeenCalledWith("staging-eu");
   });
 });
