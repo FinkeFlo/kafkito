@@ -72,12 +72,6 @@ export function TopicPicker({
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       if (visible.length) setActiveIdx((active - 1 + visible.length) % visible.length);
-    } else if (e.key === "Home") {
-      e.preventDefault();
-      setActiveIdx(0);
-    } else if (e.key === "End") {
-      e.preventDefault();
-      setActiveIdx(Math.max(visible.length - 1, 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
       const target = visible[active];
@@ -99,7 +93,7 @@ export function TopicPicker({
         onClick={() => (open ? close(false) : setOpen(true))}
         aria-label="Add topic to comparison"
         aria-describedby={describedBy}
-        aria-haspopup="listbox"
+        aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? `${baseId}-popover` : undefined}
         className="inline-flex h-9 cursor-pointer items-center justify-between gap-2 rounded-md border border-border bg-panel pl-3 pr-2 text-xs text-text transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-panel"
@@ -112,6 +106,8 @@ export function TopicPicker({
         <div
           ref={popoverRef}
           id={`${baseId}-popover`}
+          role="dialog"
+          aria-label="Add topic to comparison"
           className="absolute right-0 top-full z-30 mt-2 w-80 rounded-xl border border-border bg-panel p-1.5 shadow-xl"
         >
           <div className="mb-1 flex items-center gap-2 rounded-md border border-border bg-subtle px-2 py-1.5">
@@ -132,44 +128,46 @@ export function TopicPicker({
               }}
               onKeyDown={onSearchKeyDown}
               placeholder="Search topics…"
-              className="w-full min-w-0 bg-transparent text-[12px] text-text placeholder:text-muted"
+              className="w-full min-w-0 bg-transparent text-sm text-text placeholder:text-muted"
             />
-            {query.trim() && (
-              <span className="shrink-0 text-[10px] tabular-nums text-muted" aria-live="polite">
-                {visible.length} of {items.length}
-              </span>
-            )}
           </div>
-          {visible.length === 0 ? (
-            <div className="px-2 py-3 text-center text-[11px] text-muted">No matching topics</div>
-          ) : (
-            <div
-              id={listId}
-              role="listbox"
-              aria-label="Topics to add"
-              className="max-h-64 space-y-0.5 overflow-y-auto"
-            >
-              {visible.map((t, i) => (
-                // Focus stays in the search input (aria-activedescendant); keys are handled there.
-                // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled on the combobox input
-                // biome-ignore lint/a11y/useFocusableInteractive: options are reached via aria-activedescendant
-                <div
-                  key={t.name}
-                  id={optionId(i)}
-                  role="option"
-                  aria-selected={i === active}
-                  onMouseMove={() => setActiveIdx(i)}
-                  onClick={() => choose(t.name)}
-                  className={clsx(
-                    "cursor-pointer truncate rounded-md px-2.5 py-2 font-mono text-[12px] text-text transition-colors",
-                    i === active && "bg-hover",
-                  )}
-                >
-                  <Highlight text={t.name} ranges={fuzzy.rangesFor(t, "name")} />
-                </div>
-              ))}
-            </div>
-          )}
+          <div
+            role="status"
+            aria-live="polite"
+            className="px-2 pb-1 text-[11px] tabular-nums text-muted"
+          >
+            {visible.length === 0
+              ? "No matching topics"
+              : query.trim()
+                ? `${visible.length} of ${items.length}`
+                : null}
+          </div>
+          <div
+            id={listId}
+            role="listbox"
+            aria-label="Topics to add"
+            className="max-h-64 space-y-0.5 overflow-y-auto"
+          >
+            {visible.map((t, i) => (
+              // Focus stays in the search input (aria-activedescendant); keys are handled there.
+              // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled on the combobox input
+              // biome-ignore lint/a11y/useFocusableInteractive: options are reached via aria-activedescendant
+              <div
+                key={t.name}
+                id={optionId(i)}
+                role="option"
+                aria-selected={i === active}
+                onMouseMove={() => setActiveIdx(i)}
+                onClick={() => choose(t.name)}
+                className={clsx(
+                  "cursor-pointer truncate rounded-md px-2.5 py-2 font-mono text-[13px] text-text transition-colors",
+                  i === active && "bg-hover",
+                )}
+              >
+                <Highlight text={t.name} ranges={fuzzy.rangesFor(t, "name")} />
+              </div>
+            ))}
+          </div>
         </div>
       )}
     </div>
