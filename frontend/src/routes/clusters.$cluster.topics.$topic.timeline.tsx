@@ -1,14 +1,32 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import type { MessageTimelineSlot } from "@/lib/api";
+import { useMemo, useState } from "react";
+import { useQueries, useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { GitCompare } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { Notice } from "@/components/ui/Notice";
+import { Skeleton } from "@/components/ui/Skeleton";
+import {
+  SeriesSwatch,
+  TimelineBarChart,
+  TimelineOverlayChart,
+  type OverlaySeries,
+} from "@/features/topics/TimelineCharts";
+import { TimelineCompareBar } from "@/features/topics/TimelineCompareBar";
+import { TimelineMatrix } from "@/features/topics/TimelineMatrix";
+import {
+  chartCeiling,
+  parseCompareTopics,
+  serializeCompareTopics,
+  slotsMax,
+  slotsTotal,
+  type CompareScale,
+  type CompareView,
+  type Preset,
+  type TimelineSeries,
+} from "@/features/topics/timeline-compare";
 import { useFormatters } from "@/lib/use-formatters";
-import { Timestamp } from "@/components/ui/Timestamp";
-import { useTimeZone } from "@/lib/use-timezone";
 import { messageQueries } from "@/lib/queries/messages";
 import { topicQueries } from "@/lib/queries/topics";
-
-type Preset = "24h" | "7d" | "30d";
 
 const HOUR_MS = 60 * 60_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -35,10 +53,24 @@ const PRESET_OPTIONS: ReadonlyArray<{ key: Preset; label: string }> = [
   { key: "30d", label: "Last 30 days" },
 ];
 
+interface TimelineSearch {
+  preset: Preset;
+  partition: number;
+  /** Comma-separated topics to compare with; omitted when empty. */
+  compare?: string;
+  view?: CompareView;
+  scale?: CompareScale;
+  norm?: boolean;
+}
+
 export const Route = createFileRoute("/clusters/$cluster/topics/$topic/timeline")({
-  validateSearch: (s: Record<string, unknown>): { preset: Preset; partition: number } => ({
+  validateSearch: (s: Record<string, unknown>): TimelineSearch => ({
     preset: s.preset === "24h" || s.preset === "7d" || s.preset === "30d" ? s.preset : "7d",
     partition: typeof s.partition === "number" ? s.partition : -1,
+    compare: serializeCompareTopics(parseCompareTopics(s.compare)),
+    view: s.view === "overlay" ? "overlay" : undefined,
+    scale: s.scale === "each" ? "each" : undefined,
+    norm: s.norm === true || s.norm === "true" ? true : undefined,
   }),
   component: TopicTimelinePage,
 });
@@ -46,11 +78,37 @@ export const Route = createFileRoute("/clusters/$cluster/topics/$topic/timeline"
 function TopicTimelinePage() {
   const { cluster, topic } = Route.useParams();
   const fmt = useFormatters();
-  const { preset, partition } = Route.useSearch();
+  const search = Route.useSearch();
+  const { preset } = search;
+  const compared = useMemo(
+    () => parseCompareTopics(search.compare, topic),
+    [search.compare, topic],
+  );
+  const comparing = compared.length > 0;
+  // Partition numbers differ per topic, so a comparison always spans all of them.
+  const partition = comparing ? -1 : search.partition;
+  const view: CompareView = search.view ?? "multiples";
+  const scale: CompareScale = search.scale ?? "shared";
+  const normalize = search.norm === true;
+  const scaleLabel = normalize
+    ? "scaled to each topic's peak"
+    : scale === "shared"
+      ? "shared scale"
+      : "scaled per topic";
+
   const navigate = Route.useNavigate();
-  const setPreset = (p: Preset) => navigate({ search: (prev) => ({ ...prev, preset: p }) });
-  const setPartition = (p: number) => navigate({ search: (prev) => ({ ...prev, partition: p }) });
-  const [selected, setSelected] = useState<number | null>(null);
+  const setSearch = (patch: Partial<TimelineSearch>) =>
+    navigate({ search: (prev) => ({ ...prev, ...patch }) });
+  const [compareOpen, setCompareOpen] = useState(false);
+  // Selection belongs to one view: it is dropped when the topic, range or
+  // comparison changes, including through browser back/forward.
+  const viewKey = `${topic}|${preset}|${search.compare ?? ""}|${search.partition}`;
+  const [selection, setSelection] = useState<{ key: string; index: number | null }>({
+    key: viewKey,
+    index: null,
+  });
+  const selected = selection.key === viewKey ? selection.index : null;
+  const setSelected = (index: number | null) => setSelection({ key: viewKey, index });
 
   const range = useMemo(() => {
     const to_ts_ms = Date.now();
@@ -67,33 +125,53 @@ function TopicTimelinePage() {
     enabled: !!cluster,
     staleTime: 10_000,
   });
-
-  const timelineQuery = useQuery({
-    ...messageQueries.timeline(cluster, topic, partition, range),
+  const topicListQuery = useQuery({
+    ...topicQueries.list(cluster),
     enabled: !!cluster,
-    staleTime: 10_000,
+    staleTime: 30_000,
   });
 
-  const slots = timelineQuery.data?.slots ?? [];
-  const total = slots.reduce((sum, b) => sum + b.approx_count, 0);
-  const max = Math.max(1, ...slots.map((b) => b.approx_count));
+  const names = useMemo(() => [topic, ...compared], [topic, compared]);
+  const queries = useQueries({
+    queries: names.map((t) => ({
+      ...messageQueries.timeline(cluster, t, partition, range),
+      enabled: !!cluster,
+      staleTime: 10_000,
+    })),
+  });
+
+  const series: TimelineSeries[] = names.map((t, i) => ({
+    topic: t,
+    slots: queries[i]?.data?.slots,
+  }));
+  const primary = queries[0];
+  const slots = primary?.data?.slots ?? [];
+  const total = slotsTotal(slots);
+  const anyLoading = queries.some((q) => q.isLoading);
+
+  const candidates = (topicListQuery.data ?? [])
+    .map((t) => t.name)
+    .filter((n) => !names.includes(n))
+    .sort((a, b) => a.localeCompare(b));
+
+  const matrix = <TimelineMatrix series={series} highlighted={selected} onSelect={setSelected} />;
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-border bg-panel p-4">
+      <div className="space-y-3 rounded-xl border border-border bg-panel p-4">
         <div className="flex flex-wrap items-end gap-3">
           <div className="flex items-center gap-1.5 text-xs text-muted">
             <span id="timeline-range">Range</span>
             <fieldset
               aria-labelledby="timeline-range"
-              className="inline-flex min-w-0 overflow-hidden rounded border border-border"
+              className="inline-flex min-w-0 overflow-hidden rounded-md border border-border"
             >
               {PRESET_OPTIONS.map((p, i) => (
                 <button
                   key={p.key}
                   type="button"
                   onClick={() => {
-                    setPreset(p.key);
+                    setSearch({ preset: p.key });
                     setSelected(null);
                   }}
                   aria-pressed={preset === p.key}
@@ -112,11 +190,13 @@ function TopicTimelinePage() {
             <select
               id="timeline-partition"
               value={partition}
+              disabled={comparing}
+              aria-describedby={comparing ? "timeline-partition-hint" : undefined}
               onChange={(e) => {
-                setPartition(Number(e.target.value));
+                setSearch({ partition: Number(e.target.value) });
                 setSelected(null);
               }}
-              className="rounded border border-border px-2 py-1 text-xs"
+              className="rounded-md border border-border bg-panel px-2 py-1 text-xs text-text"
             >
               <option value={-1}>all</option>
               {topicQuery.data?.partitions.map((p) => (
@@ -125,235 +205,255 @@ function TopicTimelinePage() {
                 </option>
               ))}
             </select>
-          </div>
-          <div className="ml-auto text-sm text-muted">
-            {timelineQuery.isLoading && "Loading…"}
-            {timelineQuery.isError && (
-              <span className="text-danger">
-                Failed to load: {(timelineQuery.error as Error).message}
+            {comparing && (
+              <span id="timeline-partition-hint">
+                Comparison covers all partitions of each topic.
               </span>
             )}
-            {!timelineQuery.isLoading && !timelineQuery.isError && (
-              <>
+          </div>
+          <div className="ml-auto flex items-center gap-3 text-sm text-muted">
+            {primary?.isLoading && "Loading…"}
+            {!primary?.isLoading && !primary?.isError && (
+              <span>
                 approx total: <span className="font-semibold text-text">{fmt.number(total)}</span>
-              </>
+              </span>
+            )}
+            {!comparing && (
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-expanded={compareOpen}
+                aria-controls="timeline-compare"
+                leadingIcon={<GitCompare className="h-4 w-4" />}
+                onClick={() => setCompareOpen((o) => !o)}
+              >
+                Compare
+              </Button>
             )}
           </div>
         </div>
+        {(comparing || compareOpen) && (
+          <div id="timeline-compare">
+            <TimelineCompareBar
+              current={topic}
+              compared={compared}
+              candidates={candidates}
+              onAdd={(t) => {
+                setSearch({ compare: serializeCompareTopics([...compared, t]) });
+                setSelected(null);
+              }}
+              onRemove={(t) => {
+                setSearch({ compare: serializeCompareTopics(compared.filter((c) => c !== t)) });
+                setSelected(null);
+              }}
+              view={view}
+              onView={(v) => setSearch({ view: v === "multiples" ? undefined : v })}
+              scale={scale}
+              onScale={(s) => setSearch({ scale: s === "shared" ? undefined : s })}
+              normalize={normalize}
+              onNormalize={(n) => setSearch({ norm: n ? true : undefined })}
+            />
+          </div>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start">
-        <div className="rounded-lg border border-border bg-panel p-4">
-          {timelineQuery.isLoading && (
-            <div className="py-8 text-center text-sm text-muted">Loading timeline…</div>
-          )}
-          {!timelineQuery.isLoading && slots.length === 0 && !timelineQuery.isError && (
-            <div className="py-8 text-center text-sm text-muted">
-              No data in the selected range.
+      {!comparing ? (
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_380px] xl:items-start">
+          <div className="rounded-xl border border-border bg-panel p-4">
+            {primary?.isLoading && <Skeleton height="h-40" />}
+            {primary?.isError && (
+              <SeriesError
+                topic={topic}
+                error={primary.error as Error}
+                onRetry={() => void primary.refetch()}
+              />
+            )}
+            {!primary?.isLoading && slots.length === 0 && !primary?.isError && (
+              <div className="py-8 text-center text-sm text-muted">
+                No data in the selected range.
+              </div>
+            )}
+            {slots.length > 0 && (
+              <TimelineBarChart
+                slots={slots}
+                ceiling={slotsMax(slots)}
+                selected={selected}
+                onSelect={setSelected}
+                preset={preset}
+              />
+            )}
+          </div>
+          {slots.length > 0 && matrix}
+        </div>
+      ) : (
+        <>
+          {view === "multiples" ? (
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              {names.map((t, i) => {
+                const q = queries[i];
+                const s = series[i];
+                return (
+                  <div key={t} className="space-y-2 rounded-xl border border-border bg-panel p-4">
+                    <div className="flex items-center gap-2 text-xs">
+                      <SeriesSwatch index={i} />
+                      <h2 className="truncate font-mono font-medium text-text" title={t}>
+                        {t}
+                      </h2>
+                      <span className="ml-auto font-mono tabular-nums text-muted">
+                        {s.slots ? `≈ ${fmt.number(slotsTotal(s.slots))}` : "—"}
+                      </span>
+                    </div>
+                    {q?.isLoading && <Skeleton height="h-40" />}
+                    {q?.isError && (
+                      <SeriesError
+                        topic={t}
+                        error={q.error as Error}
+                        onRetry={() => void q.refetch()}
+                      />
+                    )}
+                    {s.slots && s.slots.length === 0 && (
+                      <div className="py-8 text-center text-sm text-muted">
+                        No data in the selected range.
+                      </div>
+                    )}
+                    {s.slots && s.slots.length > 0 && (
+                      <TimelineBarChart
+                        slots={s.slots}
+                        ceiling={chartCeiling(series, s.slots, scale, normalize)}
+                        selected={selected}
+                        onSelect={setSelected}
+                        preset={preset}
+                        chartH={90}
+                        ariaLabel={`Message count per time slot for ${t}, ${scaleLabel}`}
+                      />
+                    )}
+                  </div>
+                );
+              })}
             </div>
-          )}
-          {slots.length > 0 && (
-            <TimelineBarChart
-              slots={slots}
-              max={max}
+          ) : (
+            <OverlayPanel
+              names={names}
+              queries={queries}
+              series={series}
+              scale={scale}
+              normalize={normalize}
+              scaleLabel={scaleLabel}
+              anyLoading={anyLoading}
               selected={selected}
               onSelect={setSelected}
               preset={preset}
             />
           )}
-        </div>
-
-        {slots.length > 0 && (
-          <TimelineDetailTable slots={slots} highlighted={selected} onSelect={setSelected} />
-        )}
-      </div>
+          {matrix}
+        </>
+      )}
     </div>
   );
 }
 
-function slotLabel(b: MessageTimelineSlot, preset: Preset, zone: "utc" | "local"): string {
-  const d = new Date(b.from_ts_ms);
-  if (preset === "24h") {
-    return zone === "utc"
-      ? `${d.getUTCHours().toString().padStart(2, "0")}:00`
-      : `${d.getHours().toString().padStart(2, "0")}:00`;
-  }
-  const y = zone === "utc" ? d.getUTCFullYear() : d.getFullYear();
-  const m = (zone === "utc" ? d.getUTCMonth() : d.getMonth()) + 1;
-  const day = zone === "utc" ? d.getUTCDate() : d.getDate();
-  return `${y}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+function SeriesError({
+  topic,
+  error,
+  onRetry,
+}: {
+  topic: string;
+  error: Error;
+  onRetry: () => void;
+}) {
+  const forbidden = error.message.startsWith("HTTP 403");
+  return (
+    <Notice
+      intent={forbidden ? "warning" : "danger"}
+      title={forbidden ? `No access to ${topic}` : `Failed to load ${topic}`}
+      actions={
+        forbidden ? undefined : (
+          <Button size="sm" variant="secondary" onClick={onRetry}>
+            Retry
+          </Button>
+        )
+      }
+    >
+      {forbidden ? "Your role does not allow reading this topic's messages." : error.message}
+    </Notice>
+  );
 }
 
-function TimelineBarChart({
-  slots,
-  max,
+function OverlayPanel({
+  names,
+  queries,
+  series,
+  scale,
+  normalize,
+  scaleLabel,
+  anyLoading,
   selected,
   onSelect,
   preset,
 }: {
-  slots: MessageTimelineSlot[];
-  max: number;
+  names: string[];
+  queries: ReadonlyArray<Pick<UseQueryResult<unknown, Error>, "isError">>;
+  series: TimelineSeries[];
+  scale: CompareScale;
+  normalize: boolean;
+  scaleLabel: string;
+  anyLoading: boolean;
   selected: number | null;
   onSelect: (i: number | null) => void;
   preset: Preset;
 }) {
   const fmt = useFormatters();
-  const [zone] = useTimeZone();
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [containerWidth, setContainerWidth] = useState(0);
-  const [hovered, setHovered] = useState<number | null>(null);
-
-  // Measure the actual available width so the chart always fills its card
-  // instead of a hardcoded reference width.
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const update = () => setContainerWidth(el.clientWidth);
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  const chartH = 140;
-  const barGap = 2;
-  const available = containerWidth || 600;
-  const barW = Math.max(2, available / slots.length - barGap);
-  const chartW = Math.max(available, slots.length * (barW + barGap));
-  // Show at most ~10 x-axis labels; skip the rest to avoid overlap on
-  // ranges with many slots (e.g. 30 daily slots).
-  const labelStep = Math.max(1, Math.ceil(slots.length / 15));
-
+  const loaded: OverlaySeries[] = series.flatMap((s, index) =>
+    s.slots && s.slots.length > 0
+      ? [
+          {
+            topic: s.topic,
+            index,
+            slots: s.slots,
+            ceiling: chartCeiling(series, s.slots, scale, normalize),
+          },
+        ]
+      : [],
+  );
   return (
-    <div ref={containerRef} className="relative w-full overflow-x-auto">
-      <svg
-        width={chartW}
-        height={chartH + 26}
-        role="img"
-        aria-label="Message count per time slot"
-        data-testid="timeline-chart"
-      >
-        {slots.map((b, i) => {
-          const h = Math.round((b.approx_count / max) * (chartH - 8));
-          const x = i * (barW + barGap);
-          const y = chartH - h;
-          const isSelected = selected === i;
-          const isHovered = hovered === i;
+    <div className="space-y-3 rounded-xl border border-border bg-panel p-4">
+      {anyLoading && loaded.length === 0 && <Skeleton height="h-52" />}
+      {loaded.length > 0 && (
+        <TimelineOverlayChart
+          series={loaded}
+          selected={selected}
+          onSelect={onSelect}
+          preset={preset}
+          ariaLabel={`Message count per time slot, ${loaded.map((s) => s.topic).join(", ")}, ${scaleLabel}`}
+        />
+      )}
+      {!anyLoading && loaded.length === 0 && (
+        <div className="py-8 text-center text-sm text-muted">No data in the selected range.</div>
+      )}
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+        {names.map((t, i) => {
+          const q = queries[i];
           return (
-            // biome-ignore lint/a11y/noStaticElementInteractions: pointer-only shortcut that highlights the slot in the Time grid table, which carries the same data for keyboard and screen-reader users.
-            <g
-              key={b.from_ts_ms}
-              onClick={() => onSelect(isSelected ? null : i)}
-              onMouseEnter={() => setHovered(i)}
-              onMouseLeave={() => setHovered(null)}
-              className="cursor-pointer"
-            >
-              <rect
-                data-testid="timeline-bar"
-                x={x}
-                y={y}
-                width={barW}
-                height={Math.max(1, h)}
-                rx={2}
-                fill="var(--color-accent)"
-                opacity={isSelected || isHovered ? 1 : 0.65}
-                // The outline marks the selection by shape, not by opacity alone.
-                stroke={isSelected ? "var(--color-text)" : undefined}
-                strokeWidth={isSelected ? 1.5 : undefined}
-                data-selected={isSelected || undefined}
-                className="transition-opacity"
-              />
-              {/* Count label: only on the same cadence as the x-axis date
-                  labels (so dense 24h/30d ranges don't get cluttered), and
-                  only for slots that actually have messages. */}
-              {i % labelStep === 0 && b.approx_count > 0 && (
-                <text
-                  data-testid="timeline-bar-count"
-                  x={x + barW / 2}
-                  y={Math.max(10, y - 4)}
-                  textAnchor="middle"
-                  fontSize={9}
-                  fill="var(--color-text)"
-                >
-                  {fmt.count(b.approx_count)}
-                </text>
-              )}
-              {i % labelStep === 0 && (
-                <text
-                  x={x + barW / 2}
-                  y={chartH + 14}
-                  textAnchor="middle"
-                  fontSize={9}
-                  fill="var(--color-muted)"
-                >
-                  {slotLabel(b, preset, zone).slice(-5)}
-                </text>
-              )}
-            </g>
+            <li key={t} className="inline-flex items-center gap-2">
+              <SeriesSwatch index={i} />
+              <span className="font-mono text-text">{t}</span>
+              <span className="font-mono tabular-nums text-muted">
+                {series[i].slots
+                  ? `≈ ${fmt.number(slotsTotal(series[i].slots ?? []))}`
+                  : q?.isError
+                    ? "failed"
+                    : "—"}
+              </span>
+            </li>
           );
         })}
-      </svg>
-      {hovered !== null &&
-        (() => {
-          const b = slots[hovered];
-          const x = hovered * (barW + barGap) + barW / 2;
-          return (
-            <div
-              className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-md border border-border bg-panel px-2 py-1 text-xs text-text shadow-md"
-              style={{ left: x, top: chartH / 2 }}
-            >
-              <div className="font-medium">{slotLabel(b, preset, zone)}</div>
-              <div className="text-muted">{fmt.number(b.approx_count)} messages</div>
-            </div>
-          );
-        })()}
-    </div>
-  );
-}
-
-function TimelineDetailTable({
-  slots,
-  highlighted,
-  onSelect,
-}: {
-  slots: MessageTimelineSlot[];
-  highlighted: number | null;
-  onSelect: (i: number | null) => void;
-}) {
-  const fmt = useFormatters();
-  return (
-    <div className="rounded-lg border border-border bg-panel p-4">
-      <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">
-        Time grid
-      </div>
-      <div className="max-h-64 overflow-x-auto overflow-y-auto">
-        <table className="w-full table-fixed font-mono text-xs">
-          <thead className="sticky top-0 bg-panel text-[10px] uppercase tracking-wider text-muted">
-            <tr>
-              <th className="w-2/3 text-left">from</th>
-              <th className="w-1/3 pl-3 text-right">≈ count</th>
-            </tr>
-          </thead>
-          <tbody>
-            {slots.map((b, i) => (
-              <tr
-                key={b.from_ts_ms}
-                onClick={() => onSelect(highlighted === i ? null : i)}
-                title={`${b.from_ts_ms} – ${b.to_ts_ms}`}
-                className={
-                  "cursor-pointer " +
-                  (highlighted === i ? "bg-subtle font-semibold" : "hover:bg-subtle")
-                }
-              >
-                <td className="truncate">
-                  <Timestamp value={b.from_ts_ms} />
-                </td>
-                <td className="pl-3 text-right">{fmt.number(b.approx_count)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      </ul>
+      {queries.some((q) => q.isError) && (
+        <Notice intent="warning" title="Some topics could not be loaded">
+          They are left out of the chart and show as — in the grid. Switch to small multiples to
+          retry each one.
+        </Notice>
+      )}
     </div>
   );
 }
