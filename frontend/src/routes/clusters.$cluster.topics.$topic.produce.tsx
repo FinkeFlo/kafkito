@@ -361,6 +361,7 @@ function ProduceSection({
           ) : (
             <div className="grid gap-1.5">
               {headers.map((h, i) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: header rows have no id and are edited by position
                 <div key={i} className="flex items-center gap-2">
                   <Input
                     aria-label={`Header ${i + 1} key`}

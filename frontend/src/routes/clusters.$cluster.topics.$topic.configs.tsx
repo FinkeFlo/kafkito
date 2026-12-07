@@ -355,6 +355,7 @@ function EditConfigsModal({
           <div className="text-xs font-medium uppercase tracking-wider text-muted">Results</div>
           <ul className="mt-1 space-y-0.5 text-sm">
             {results.map((r, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: read-only result list
               <li key={i} className="flex items-center justify-between">
                 <span className="font-mono text-xs">
                   {r.op} {r.name}
