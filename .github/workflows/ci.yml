@@ -103,8 +103,9 @@ jobs:
           # Only main writes the cache; pull requests read main's entries.
           # With mode=max every PR stored about 2.4 GB of its own layers and
           # pushed the repository past the 10 GB Actions cache limit.
+          # ignore-error: a failed cache export must not fail the build.
           cache-from: type=gha,scope=docker-${{ matrix.build_tags || 'default' }}
-          cache-to: ${{ github.event_name == 'push' && format('type=gha,mode=max,scope=docker-{0}', matrix.build_tags || 'default') || '' }}
+          cache-to: ${{ github.event_name == 'push' && format('type=gha,mode=max,ignore-error=true,scope=docker-{0}', matrix.build_tags || 'default') || '' }}
 
   # Lints the workflows and the local setup action (`make actionlint`).
   actionlint:
