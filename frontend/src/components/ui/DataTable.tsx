@@ -194,11 +194,12 @@ function DataTableColumnView<Row>({
   const sorted = useMemo(() => {
     if (!rows || !sortKey) return rows ?? [];
     const col = columns.find((c) => c.id === sortKey);
-    if (!col?.sortValue) return rows;
+    const sortValue = col?.sortValue;
+    if (!sortValue) return rows;
     const dir = sortDir === "asc" ? 1 : -1;
     return [...rows].sort((a, b) => {
-      const va = col.sortValue!(a);
-      const vb = col.sortValue!(b);
+      const va = sortValue(a);
+      const vb = sortValue(b);
       if (va === vb) return 0;
       if (va === null || va === undefined) return 1;
       if (vb === null || vb === undefined) return -1;

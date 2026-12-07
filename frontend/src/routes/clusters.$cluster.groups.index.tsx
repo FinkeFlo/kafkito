@@ -41,7 +41,7 @@ function GroupsPage() {
   );
 
   const groupsQuery = useQuery({
-    ...groupQueries.list(selected!),
+    ...groupQueries.list(selected ?? ""),
     enabled: !!selected,
     refetchInterval: 10_000,
   });
@@ -323,8 +323,9 @@ function GroupDetailBody({
   const byTopic = useMemo(() => {
     const m = new Map<string, GroupDetail["offsets"]>();
     for (const o of detail.offsets) {
-      if (!m.has(o.topic)) m.set(o.topic, []);
-      m.get(o.topic)!.push(o);
+      const list = m.get(o.topic);
+      if (list) list.push(o);
+      else m.set(o.topic, [o]);
     }
     return Array.from(m.entries()).sort((a, b) => a[0].localeCompare(b[0]));
   }, [detail.offsets]);

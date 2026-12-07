@@ -61,7 +61,7 @@ function TopicsPage() {
   const fmt = useFormatters();
 
   const topicsQuery = useQuery({
-    ...topicQueries.list(cluster!),
+    ...topicQueries.list(cluster ?? ""),
     enabled: !!cluster,
   });
   const topics = topicsQuery.data;
