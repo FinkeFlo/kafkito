@@ -460,6 +460,10 @@ func TestPrivateClusterLogs_HostsAllowedSecretsNever(t *testing.T) {
 			reg.Close()
 
 			require.Equal(t, tc.wantCode, rec.Code, rec.Body.String())
+			// Since franz-go 1.22.3 a request returns as soon as its context
+			// ends, before the dial that it waited for fails and is logged.
+			require.Eventually(t, func() bool { return strings.Contains(logs.String(), "192.0.2.1") },
+				15*time.Second, 20*time.Millisecond, "broker hosts may be logged (#118)")
 			logged := logs.String()
 
 			line := findLog(t, logRecords(t, logged), tc.wantMsg)
@@ -467,7 +471,6 @@ func TestPrivateClusterLogs_HostsAllowedSecretsNever(t *testing.T) {
 			assert.Regexp(t, `^private-[0-9a-f]{12}$`, line["cluster"], "the handler line names the private cluster by its log name")
 			assert.NotContains(t, logged, config.AdhocClusterPrefix, "the registry name is never logged")
 
-			assert.Contains(t, logged, "192.0.2.1", "broker hosts may be logged (#118)")
 			assert.NotContains(t, logged, leakPassword, "credentials are never logged")
 			assert.NotContains(t, logged, "leak-user", "SASL user names are never logged")
 			assert.NotContains(t, logged, header, "the raw header is never logged")

@@ -151,9 +151,8 @@ func TestRequestValidator_RuleTexts_EmbeddedSpec(t *testing.T) {
 }
 
 // fromBuiltinValidator validates a JSON POST body against doc directly and
-// reports whether the innermost schema error carries its schema, which only
-// errors of the built-in (OpenAPI 3.0) validator do; those of the JSON Schema
-// 2020-12 validator carry a message only.
+// reports whether the innermost schema error comes from the built-in
+// (OpenAPI 3.0) validator rather than the JSON Schema 2020-12 one.
 func fromBuiltinValidator(t *testing.T, doc *openapi3.T, path, body string) bool {
 	t.Helper()
 	cp := *doc
@@ -170,7 +169,7 @@ func fromBuiltinValidator(t *testing.T, doc *openapi3.T, path, body string) bool
 	})
 	var se *openapi3.SchemaError
 	require.ErrorAs(t, err, &se)
-	return innermostSchemaError(se).Schema != nil
+	return !isJSONSchema2020Error(innermostSchemaError(se))
 }
 
 func jsonString(t *testing.T, s string) string {
