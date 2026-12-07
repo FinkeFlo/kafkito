@@ -351,6 +351,7 @@ function SchemaDetail({
           </div>
           <ul className="mt-1 space-y-0.5">
             {s.references.map((r, i) => (
+              // biome-ignore lint/suspicious/noArrayIndexKey: read-only list; references may repeat
               <li key={i} className="font-mono text-[12px]">
                 {r.name} → {r.subject}/v{r.version}
               </li>

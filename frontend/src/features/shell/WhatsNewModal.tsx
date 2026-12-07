@@ -28,6 +28,7 @@ function EntryBlock({ entry, defaultOpen }: { entry: ChangelogEntry; defaultOpen
       {open && (
         <ul className="mt-2 grid grid-cols-[auto_1fr] items-start gap-x-3 gap-y-2 text-sm">
           {entry.items.map((it, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: static changelog items are never reordered
             <li key={i} className="contents">
               <span
                 className={`mt-0.5 justify-self-start rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${BADGE[it.type].cls}`}

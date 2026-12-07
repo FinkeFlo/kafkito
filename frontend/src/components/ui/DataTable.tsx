@@ -282,6 +282,7 @@ function DataTableColumnView<Row>({
           <tbody className="divide-y divide-border">
             {isLoading
               ? Array.from({ length: skeletonRows }).map((_, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: skeleton rows are static placeholders without identity
                   <tr key={`sk-${i}`}>
                     {columns.map((c) => (
                       <td key={c.id} className="px-4 py-2.5">

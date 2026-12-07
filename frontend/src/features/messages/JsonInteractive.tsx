@@ -185,6 +185,7 @@ function ArrayNode({
       {arr.map((item, i) => {
         const childTrail: Token[] = [...trail, { kind: "index", value: i }];
         return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: array items have no identity beyond their position
           <span key={i}>
             {inner}
             <Node node={item} trail={childTrail} onPick={onPick} indent={indent + 1} />

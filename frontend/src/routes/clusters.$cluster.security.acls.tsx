@@ -189,6 +189,7 @@ function ACLsBody({ cluster }: { cluster: string }) {
               <tbody>
                 {filtered.map((r, i) => (
                   <DataTableRow
+                    // biome-ignore lint/suspicious/noArrayIndexKey: read-only list; ACL rows may repeat
                     key={`${r.principal}|${r.resource_type}:${r.resource_name}|${r.operation}|${i}`}
                   >
                     <td className="px-4 py-2.5 font-mono text-[13px] tabular-nums">

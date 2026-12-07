@@ -381,6 +381,7 @@ export function CommandPalette() {
           {renderItems.map((it, i) => (
             <button
               type="button"
+              // biome-ignore lint/suspicious/noArrayIndexKey: flat result list; the index is the keyboard selection id
               key={`${it.kind}-${it.label}-${i}`}
               onMouseEnter={() => setSel(i)}
               onClick={() => pick(it)}
