@@ -51,13 +51,25 @@ export const MAX_CHANGELOG_DESCRIPTION_LENGTH = 160;
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.5.1",
+    date: "2026-12-07",
+    items: [
+      {
+        type: "fix",
+        title: "Timeline compare: search topics with fuzzy matching",
+        description: "Type to find a topic, like in the topic list and the cluster picker.",
+      },
+    ],
+  },
+  {
     version: "1.5.0",
     date: "2026-12-07",
     items: [
       {
         type: "feature",
-        title: "Timeline: compare the volume of up to 6 topics",
-        description: "See how message volume develops across topics over the same range.",
+        title: "Timeline: compare message volume with up to 6 other topics",
+        description:
+          "Same range for all topics, as small multiples or one overlay, with a grid of counts per slot.",
       },
     ],
   },
