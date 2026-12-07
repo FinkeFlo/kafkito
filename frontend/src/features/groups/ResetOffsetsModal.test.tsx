@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { assert, describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -221,8 +221,8 @@ describe("ResetOffsetsModal timestamp strategy", () => {
     await user.selectOptions(screen.getByRole("combobox", { name: /strategy/i }), "timestamp");
 
     const picker = container.querySelector<HTMLInputElement>('input[type="datetime-local"]');
-    expect(picker).not.toBeNull();
-    expect(picker!.value).not.toBe("");
+    assert(picker);
+    expect(picker.value).not.toBe("");
     expect(screen.getByRole("button", { name: "-1h" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "-6h" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "-24h" })).toBeInTheDocument();
@@ -237,7 +237,8 @@ describe("ResetOffsetsModal timestamp strategy", () => {
     const { container } = renderModal([0]);
 
     await user.selectOptions(screen.getByRole("combobox", { name: /strategy/i }), "timestamp");
-    const picker = container.querySelector<HTMLInputElement>('input[type="datetime-local"]')!;
+    const picker = container.querySelector<HTMLInputElement>('input[type="datetime-local"]');
+    assert(picker);
     await user.clear(picker);
     await user.type(picker, "2026-06-15T14:45:00");
 
@@ -246,7 +247,9 @@ describe("ResetOffsetsModal timestamp strategy", () => {
       () => expect(resetGroupOffsets.mock.calls.at(-1)?.[2]?.strategy).toBe("timestamp"),
       { timeout: 2000 },
     );
-    const body = resetGroupOffsets.mock.calls.at(-1)![2];
+    const lastCall = resetGroupOffsets.mock.calls.at(-1);
+    assert(lastCall);
+    const body = lastCall[2];
     expect(typeof body.timestamp_ms).toBe("number");
     expect(body.timestamp_ms).toBe(new Date("2026-06-15T14:45:00").getTime());
     expect(body.dry_run).toBe(true);
