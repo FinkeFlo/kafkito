@@ -64,6 +64,12 @@ export const CHANGELOG: ChangelogEntry[] = [
         title: "Cluster picker: highlighted matches and a match count",
         description: "The search keeps focus while the arrow keys move through the clusters.",
       },
+      {
+        type: "fix",
+        title: "Updated the Kafka client, API validation and token libraries",
+        description:
+          "franz-go 1.22.3, kin-openapi 0.153 and jwx 3.5; validation messages are unchanged.",
+      },
     ],
   },
   {
