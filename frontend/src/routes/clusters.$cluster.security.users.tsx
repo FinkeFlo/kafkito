@@ -283,7 +283,7 @@ function UpsertModal({
             value={user}
             onChange={(e) => setUser(e.target.value)}
             readOnly={rotating}
-            className={"mt-1 font-mono " + (rotating ? "bg-subtle text-muted" : "")}
+            className={`mt-1 font-mono ${rotating ? "bg-subtle text-muted" : ""}`}
             placeholder="alice"
           />
         </div>

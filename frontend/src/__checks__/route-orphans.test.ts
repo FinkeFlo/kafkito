@@ -17,7 +17,7 @@ function parentLayoutFor(file: string): string | null {
   if (!stem.includes(".")) return null;
   const segments = stem.split(".");
   segments.pop();
-  return segments.join(".") + ".tsx";
+  return `${segments.join(".")}.tsx`;
 }
 
 describe("route tree integrity", () => {

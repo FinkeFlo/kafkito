@@ -113,7 +113,7 @@ export function MessageRow({
         {m.key && (
           <span className="font-mono text-muted">
             <span className="text-[10px] uppercase tracking-wider text-subtle-text">key</span>{" "}
-            {m.key.length > 40 ? m.key.slice(0, 40) + "…" : m.key}
+            {m.key.length > 40 ? `${m.key.slice(0, 40)}…` : m.key}
           </span>
         )}
         <span className="flex-1 truncate font-mono text-text">{preview}</span>

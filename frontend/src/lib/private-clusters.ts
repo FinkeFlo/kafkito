@@ -318,9 +318,9 @@ function newId(): string {
     const bytes = new Uint8Array(8);
     c.getRandomValues(bytes);
     const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-    return "pc_" + hex;
+    return `pc_${hex}`;
   }
-  return "pc_" + Date.now().toString(36);
+  return `pc_${Date.now().toString(36)}`;
 }
 
 // --- Export / Import ---------------------------------------------------

@@ -162,86 +162,83 @@ function ACLsBody({ cluster }: { cluster: string }) {
         <ErrorState title="Failed to load ACLs" detail={errorMessage} onRetry={() => q.refetch()} />
       )}
 
-      {!q.isError && (
-        <>
-          {q.isLoading ? (
-            <TableSkeleton />
-          ) : filtered.length === 0 ? (
-            <EmptyState
-              icon={Shield}
-              title={filter ? "No ACL matches your filter" : "No ACL rules"}
-              description={
-                filter ? undefined : "Create your first rule to grant access to principals."
-              }
-            />
-          ) : (
-            <DataTable>
-              <DataTableHead>
-                <tr>
-                  <DataTableTh>Principal</DataTableTh>
-                  <DataTableTh>Resource</DataTableTh>
-                  <DataTableTh>Operation</DataTableTh>
-                  <DataTableTh>Permission</DataTableTh>
-                  <DataTableTh>Host</DataTableTh>
-                  <DataTableTh className="w-12" />
-                </tr>
-              </DataTableHead>
-              <tbody>
-                {filtered.map((r, i) => (
-                  <DataTableRow
-                    // biome-ignore lint/suspicious/noArrayIndexKey: read-only list; ACL rows may repeat
-                    key={`${r.principal}|${r.resource_type}:${r.resource_name}|${r.operation}|${i}`}
-                  >
-                    <td className="px-4 py-2.5 font-mono text-[13px] tabular-nums">
-                      <Highlight text={r.principal} ranges={fuzzy.rangesFor(r, "principal")} />
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <div className="flex items-center gap-1.5">
-                        <Tag>
-                          <Highlight
-                            text={r.resource_type}
-                            ranges={fuzzy.rangesFor(r, "resource_type")}
-                          />
-                        </Tag>
-                        <span className="font-mono text-[13px] tabular-nums">
-                          <Highlight
-                            text={r.resource_name}
-                            ranges={fuzzy.rangesFor(r, "resource_name")}
-                          />
-                        </span>
-                        {r.pattern_type !== "LITERAL" && (
-                          <span className="text-[10px] text-muted">({r.pattern_type})</span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-4 py-2.5 font-mono text-[13px] tabular-nums text-muted">
-                      <Highlight text={r.operation} ranges={fuzzy.rangesFor(r, "operation")} />
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <Tag variant={r.permission_type === "ALLOW" ? "success" : "danger"}>
-                        {r.permission_type}
+      {!q.isError &&
+        (q.isLoading ? (
+          <TableSkeleton />
+        ) : filtered.length === 0 ? (
+          <EmptyState
+            icon={Shield}
+            title={filter ? "No ACL matches your filter" : "No ACL rules"}
+            description={
+              filter ? undefined : "Create your first rule to grant access to principals."
+            }
+          />
+        ) : (
+          <DataTable>
+            <DataTableHead>
+              <tr>
+                <DataTableTh>Principal</DataTableTh>
+                <DataTableTh>Resource</DataTableTh>
+                <DataTableTh>Operation</DataTableTh>
+                <DataTableTh>Permission</DataTableTh>
+                <DataTableTh>Host</DataTableTh>
+                <DataTableTh className="w-12" />
+              </tr>
+            </DataTableHead>
+            <tbody>
+              {filtered.map((r, i) => (
+                <DataTableRow
+                  // biome-ignore lint/suspicious/noArrayIndexKey: read-only list; ACL rows may repeat
+                  key={`${r.principal}|${r.resource_type}:${r.resource_name}|${r.operation}|${i}`}
+                >
+                  <td className="px-4 py-2.5 font-mono text-[13px] tabular-nums">
+                    <Highlight text={r.principal} ranges={fuzzy.rangesFor(r, "principal")} />
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <div className="flex items-center gap-1.5">
+                      <Tag>
+                        <Highlight
+                          text={r.resource_type}
+                          ranges={fuzzy.rangesFor(r, "resource_type")}
+                        />
                       </Tag>
-                    </td>
-                    <td className="px-4 py-2.5 font-mono text-[13px] tabular-nums text-muted">
-                      {r.host}
-                    </td>
-                    <td className="px-4 py-2.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setPending(r)}
-                        className="text-subtle-text transition-colors hover:text-danger"
-                        aria-label="Delete ACL"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </td>
-                  </DataTableRow>
-                ))}
-              </tbody>
-            </DataTable>
-          )}
-        </>
-      )}
+                      <span className="font-mono text-[13px] tabular-nums">
+                        <Highlight
+                          text={r.resource_name}
+                          ranges={fuzzy.rangesFor(r, "resource_name")}
+                        />
+                      </span>
+                      {r.pattern_type !== "LITERAL" && (
+                        <span className="text-[10px] text-muted">({r.pattern_type})</span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="px-4 py-2.5 font-mono text-[13px] tabular-nums text-muted">
+                    <Highlight text={r.operation} ranges={fuzzy.rangesFor(r, "operation")} />
+                  </td>
+                  <td className="px-4 py-2.5">
+                    <Tag variant={r.permission_type === "ALLOW" ? "success" : "danger"}>
+                      {r.permission_type}
+                    </Tag>
+                  </td>
+                  <td className="px-4 py-2.5 font-mono text-[13px] tabular-nums text-muted">
+                    {r.host}
+                  </td>
+                  <td className="px-4 py-2.5 text-right">
+                    <button
+                      type="button"
+                      onClick={() => setPending(r)}
+                      className="text-subtle-text transition-colors hover:text-danger"
+                      aria-label="Delete ACL"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </td>
+                </DataTableRow>
+              ))}
+            </tbody>
+          </DataTable>
+        ))}
 
       {showCreate && (
         <CreateACLModal
