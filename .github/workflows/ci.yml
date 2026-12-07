@@ -100,8 +100,11 @@ jobs:
           tags: kafkito:ci-${{ matrix.build_tags || 'default' }}
           push: false
           # One cache scope per variant so they don't evict each other.
+          # Only main writes the cache; pull requests read main's entries.
+          # With mode=max every PR stored about 2.4 GB of its own layers and
+          # pushed the repository past the 10 GB Actions cache limit.
           cache-from: type=gha,scope=docker-${{ matrix.build_tags || 'default' }}
-          cache-to: type=gha,mode=max,scope=docker-${{ matrix.build_tags || 'default' }}
+          cache-to: ${{ github.event_name == 'push' && format('type=gha,mode=max,scope=docker-{0}', matrix.build_tags || 'default') || '' }}
 
   # Lints the workflows and the local setup action (`make actionlint`).
   actionlint:
