@@ -180,8 +180,8 @@ The same range and time slots for your topic and up to 6 other topics of the sam
 1. In **Timeline**, click **Compare** (top right of the toolbar).  
 2. Use **+ Add topic** to add topics; remove one with the `x` on its chip. The range preset applies to all topics.  
 3. Choose the **view**: **Small multiples** (one chart per topic) or **Overlay** (all topics in one chart, told apart by dash pattern and marker).  
-4. Choose the **scale**: **Shared** (same Y axis, compares absolute volume) or **Per topic** (each topic uses its own axis, compares shape).  
-5. Tick **Normalize** to show each topic as a percentage of its own peak.  
+4. Choose the **scale**: **Shared Y axis** (compares absolute volume) or **Separate Y axes** (each topic uses its own axis, compares shape).  
+5. Tick **Normalize to peak** to show each topic as a percentage of its own peak.  
 6. Read the time grid below: one column per topic and a **Total** row. Click a row to highlight that slot in the charts.  
 
 **Good to know**  
