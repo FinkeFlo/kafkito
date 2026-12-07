@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { assert, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrivateCluster } from "./private-clusters";
 
 // Session passwords live in module state, so every test loads a fresh copy
@@ -41,25 +41,28 @@ describe("private cluster passwords that are not remembered", () => {
     expect(stored()).toContain('"remember_credentials":false');
 
     const read = pc.getPrivateClusterByName("dev");
-    expect(read?.auth.password).toBe("kafka-pw");
+    assert(read);
+    expect(read.auth.password).toBe("kafka-pw");
     expect(read?.schema_registry?.password).toBe("sr-pw");
     expect(pc.getPrivateClusterById(saved.id)?.auth.password).toBe("kafka-pw");
     expect(pc.listPrivateClusters()[0].auth.password).toBe("kafka-pw");
-    expect(pc.missingPasswords(read!)).toEqual({ password: false, srPassword: false });
+    expect(pc.missingPasswords(read)).toEqual({ password: false, srPassword: false });
   });
 
   it("are gone in a new tab, which has to ask for them", async () => {
     (await load()).upsertPrivateCluster(sample(false));
 
     const pc = await load();
-    const read = pc.getPrivateClusterByName("dev")!;
+    const read = pc.getPrivateClusterByName("dev");
+    assert(read);
     expect(read.auth.password).toBeUndefined();
     expect(read.schema_registry?.password).toBeUndefined();
     expect(pc.missingPasswords(read)).toEqual({ password: true, srPassword: true });
     expect(() => pc.encodePrivateClusterHeader(read)).toThrow(pc.PasswordRequiredError);
 
     pc.setSessionPasswords(read.id, { password: "kafka-pw", srPassword: "sr-pw" });
-    const unlocked = pc.getPrivateClusterByName("dev")!;
+    const unlocked = pc.getPrivateClusterByName("dev");
+    assert(unlocked);
     expect(unlocked.auth.password).toBe("kafka-pw");
     expect(pc.missingPasswords(unlocked)).toEqual({ password: false, srPassword: false });
     expect(stored()).not.toContain("kafka-pw");
@@ -153,7 +156,8 @@ describe("private cluster passwords that are not remembered", () => {
     // Another tab points the SASL settings elsewhere: the password is gone.
     raw[0] = { ...raw[0], brokers: ["203.0.113.9:9092"] };
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
-    let c = pc.getPrivateClusterById(saved.id)!;
+    let c = pc.getPrivateClusterById(saved.id);
+    assert(c);
     expect(c.auth.password).toBeUndefined();
     expect(c.schema_registry?.password).toBe("sr-pw");
 
@@ -169,7 +173,8 @@ describe("private cluster passwords that are not remembered", () => {
       },
     };
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(raw));
-    c = pc.getPrivateClusterById(saved.id)!;
+    c = pc.getPrivateClusterById(saved.id);
+    assert(c);
     expect(c.auth.password).toBeUndefined();
     expect(c.schema_registry?.password).toBeUndefined();
     expect(pc.missingPasswords(c)).toEqual({ password: true, srPassword: true });
@@ -188,7 +193,8 @@ describe("remembered passwords", () => {
     expect(stored()).not.toContain("remember_credentials");
 
     const next = await load();
-    const read = next.getPrivateClusterByName("dev")!;
+    const read = next.getPrivateClusterByName("dev");
+    assert(read);
     expect(read.auth.password).toBe("kafka-pw");
     expect(next.missingPasswords(read)).toEqual({ password: false, srPassword: false });
   });
@@ -241,7 +247,8 @@ describe("missingPasswords", () => {
       ...sample(true),
       schema_registry: { url: "https://sr.example.com", username: "sr" },
     });
-    const c = pc.getPrivateClusterByName("dev")!;
+    const c = pc.getPrivateClusterByName("dev");
+    assert(c);
     expect(pc.missingPasswords(c)).toEqual({ password: false, srPassword: false });
     expect(() => pc.encodePrivateClusterHeader(c)).not.toThrow();
   });
@@ -258,10 +265,13 @@ describe("a cluster saved without a Schema Registry password", () => {
       schema_registry: { url: "https://sr.example.com", username: "sr" },
     });
     const pc = await load();
-    const c = pc.getPrivateClusterByName("dev")!;
+    const c = pc.getPrivateClusterByName("dev");
+    assert(c);
     expect(pc.missingPasswords(c)).toEqual({ password: true, srPassword: false });
     pc.setSessionPasswords(c.id, { password: "kafka-pw" });
-    expect(pc.needsPasswords(pc.getPrivateClusterByName("dev")!)).toBe(false);
+    const after = pc.getPrivateClusterByName("dev");
+    assert(after);
+    expect(pc.needsPasswords(after)).toBe(false);
   });
 
   it("drops a held registry password the form cleared", async () => {
@@ -272,7 +282,8 @@ describe("a cluster saved without a Schema Registry password", () => {
       id: saved.id,
       schema_registry: { url: "https://sr.example.com", username: "sr" },
     });
-    const c = pc.getPrivateClusterById(saved.id)!;
+    const c = pc.getPrivateClusterById(saved.id);
+    assert(c);
     expect(c.schema_registry?.password).toBeUndefined();
     expect(c.auth.password).toBe("kafka-pw");
     expect(pc.missingPasswords(c)).toEqual({ password: false, srPassword: false });

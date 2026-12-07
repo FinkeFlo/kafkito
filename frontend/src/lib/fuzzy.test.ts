@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { assert, describe, expect, it } from "vitest";
 import { fuzzyFilter } from "./fuzzy";
 
 interface Item {
@@ -85,7 +85,8 @@ describe("fuzzyFilter", () => {
     const end = start + needle.length - 1;
 
     const res = run(topics, needle);
-    const hit = res.results.find((r) => r.name === target)!;
+    const hit = res.results.find((r) => r.name === target);
+    assert(hit);
     const ranges = res.rangesFor(hit, "name");
 
     expect(ranges.some(([s, e]) => s === start && e === end)).toBe(true);

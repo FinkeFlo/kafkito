@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { assert, describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -137,7 +137,8 @@ describe("CreateGroupModal", () => {
     await user.type(screen.getByLabelText(/group name/i), "g1");
     await user.selectOptions(screen.getByRole("combobox", { name: /strategy/i }), "timestamp");
 
-    const picker = container.querySelector<HTMLInputElement>('input[type="datetime-local"]')!;
+    const picker = container.querySelector<HTMLInputElement>('input[type="datetime-local"]');
+    assert(picker);
     await user.clear(picker);
     await user.type(picker, "2026-06-15T14:45:00");
 
@@ -149,7 +150,9 @@ describe("CreateGroupModal", () => {
         expect.objectContaining({ strategy: "timestamp" }),
       ),
     );
-    const body = createGroup.mock.calls.at(-1)![1];
+    const lastCall = createGroup.mock.calls.at(-1);
+    assert(lastCall);
+    const body = lastCall[1];
     expect(typeof body.timestamp_ms).toBe("number");
     // Interpreting the picker value as local time (not UTC) is what guards
     // against a shift by the local UTC offset.
