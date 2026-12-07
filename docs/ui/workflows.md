@@ -161,7 +161,7 @@ In topic detail **Timeline**, you get a bar chart and time grid with approximate
 2. Select range preset (`Last 24 hours`, `Last 7 days`, `Last 30 days`).  
 3. Optionally scope a specific partition.  
 4. Inspect bars and the time grid to see when traffic peaked.  
-5. To compare with other topics on the same cluster, click **Compare** (top right) and use **+ Add topic** (up to 6). All topics share the same range and slots. Switch between **Small multiples** and **Overlay**, choose a **Shared scale** (absolute volume) or **Per topic** (shape), or **Normalize** to show each topic as a percentage of its own peak. The time grid then shows one column per topic plus a total row. Partition filtering is off while comparing; the list is kept in the URL, so the link can be shared.
+5. To compare with other topics, see [Compare the timeline with other topics](#compare-the-timeline-with-other-topics) below.
 
 **When should I use this?**  
 Use it to answer “when did traffic increase/decrease?” before digging into individual records.
@@ -170,6 +170,28 @@ Use it to answer “when did traffic increase/decrease?” before digging into i
 You can quickly identify low/high traffic windows and correlate them with lag or incidents.
 
 ![Message timeline view](../assets/screenshots/ui-message-timeline.png)
+
+### Compare the timeline with other topics
+
+**What do I see?**  
+The same range and time slots for your topic and up to 6 other topics of the same cluster, side by side.
+
+**What can I do?**  
+1. In **Timeline**, click **Compare** (top right of the toolbar).  
+2. Use **+ Add topic** to add topics; remove one with the `x` on its chip. The range preset applies to all topics.  
+3. Choose the **view**: **Small multiples** (one chart per topic) or **Overlay** (all topics in one chart, told apart by dash pattern and marker).  
+4. Choose the **scale**: **Shared** (same Y axis, compares absolute volume) or **Per topic** (each topic uses its own axis, compares shape).  
+5. Tick **Normalize** to show each topic as a percentage of its own peak.  
+6. Read the time grid below: one column per topic and a **Total** row. Click a row to highlight that slot in the charts.  
+
+**Good to know**  
+- Partition filtering is off while comparing; all partitions are counted.  
+- The selection is stored in the URL (`?compare=topic-a,topic-b`), so you can share the link.  
+- A topic that fails to load (for example without permission) shows its own notice and does not block the others.  
+- Each added topic costs one set of offset lookups on the broker, so keep the list short on busy clusters.
+
+**Expected result**  
+You can tell whether traffic changes affect only one topic or several at the same time.
 
 ---
 
