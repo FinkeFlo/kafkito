@@ -1,8 +1,9 @@
-import { ChevronDown, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useId } from "react";
 import { IconButton } from "@/components/ui/IconButton";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { SeriesSwatch } from "./TimelineCharts";
+import { TopicPicker } from "./TopicPicker";
 import { MAX_COMPARE_TOPICS, type CompareScale, type CompareView } from "./timeline-compare";
 
 export function TimelineCompareBar({
@@ -67,29 +68,12 @@ export function TimelineCompareBar({
           </li>
         ))}
       </ul>
-      <span className="relative inline-flex">
-        <select
-          aria-label="Add topic to comparison"
-          aria-describedby={full || none ? hintId : undefined}
-          disabled={full || candidates.length === 0}
-          value=""
-          onChange={(e) => {
-            if (e.target.value) onAdd(e.target.value);
-          }}
-          className="h-9 w-full cursor-pointer appearance-none rounded-md border border-border bg-panel pl-3 pr-8 text-xs text-text disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <option value="">+ Add topic</option>
-          {candidates.map((t) => (
-            <option key={t} value={t} className="font-mono">
-              {t}
-            </option>
-          ))}
-        </select>
-        <ChevronDown
-          aria-hidden
-          className="pointer-events-none absolute right-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted"
-        />
-      </span>
+      <TopicPicker
+        candidates={candidates}
+        onAdd={onAdd}
+        disabled={full || candidates.length === 0}
+        describedBy={full || none ? hintId : undefined}
+      />
       {full && (
         <span id={hintId}>
           Up to {MAX_COMPARE_TOPICS} topics can be compared; remove one to add another.

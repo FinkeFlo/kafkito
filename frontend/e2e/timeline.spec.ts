@@ -59,7 +59,9 @@ test.describe("Message timeline", () => {
     );
 
     await page.getByRole("button", { name: "Compare" }).click();
-    await page.getByLabel("Add topic to comparison").selectOption(other);
+    await page.getByRole("button", { name: "Add topic to comparison" }).click();
+    await page.getByRole("combobox", { name: "Search topics to compare" }).fill(other.slice(1));
+    await page.getByRole("option", { name: other }).click();
     await expect(page).toHaveURL(new RegExp(`compare=${other}`));
 
     // One panel per topic, and one matrix column per topic.
