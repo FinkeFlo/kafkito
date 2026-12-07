@@ -138,18 +138,11 @@ function ProduceSection({
 
       setKey(latest.key ?? "");
       const v = latest.value ?? "";
-      if (looksLikeJSON(v)) {
-        try {
-          setValue(JSON.stringify(JSON.parse(v), null, 2));
-          setValueFormat("json");
-        } catch {
-          setValue(v);
-          setValueFormat("text");
-        }
-      } else {
-        setValue(v);
-        setValueFormat("text");
-      }
+      // Keep the original bytes: re-indenting inflates the payload, which can
+      // push it past the 64 KB preview limit and turns the JSON tree off for
+      // the produced record. "Prettify" stays available for manual use.
+      setValue(v);
+      setValueFormat(looksLikeJSON(v) ? "json" : "text");
       const hdrs = latest.headers
         ? Object.entries(latest.headers).map(([k, val]) => ({ k, v: val }))
         : [];
