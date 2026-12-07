@@ -20,7 +20,7 @@ agents (Codex, Cursor and Copilot read it directly; Claude Code through
 | `api/openapi.yaml` | the HTTP contract (ADR-0005); `oapi-codegen.yaml` and the overlay drive the Go generator |
 | `frontend/` | Bun, React 19, TanStack Router and Query, Tailwind v4; see `frontend/AGENTS.md` |
 | `docs/` | MkDocs site: `architecture.md` (security invariants), `DESIGN_GUIDELINES.md`, `adr/`, `API.md` |
-| `.github/workflows/` | `ci.yml`, `e2e.yml`, `secret-scan.yml`, `release.yml`, `docs.yml`, `auto-merge-from-owner.yml` |
+| `.github/workflows/` | `ci.yml`, `e2e.yml`, `secret-scan.yml`, `release.yml`, `docs.yml`, `auto-merge-from-owner.yml`, `cache-cleanup.yml` |
 | `Makefile` | every command below; `make help` lists the targets |
 
 ## Commands
