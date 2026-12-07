@@ -193,6 +193,8 @@ The same range and time slots for your topic and up to 6 other topics of the sam
 **Expected result**  
 You can tell whether traffic changes affect only one topic or several at the same time.
 
+![Timeline compared with another topic](../assets/screenshots/ui-message-timeline-compare.png)
+
 ---
 
 ## Workflow 6: Compare two messages across topics or clusters
