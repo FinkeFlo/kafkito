@@ -19,7 +19,8 @@ export function TimelineMatrix({
   return (
     <div className="rounded-xl border border-border bg-panel p-4">
       <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted">Time grid</h2>
-      <div className="max-h-96 overflow-auto">
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be keyboard-focusable so the grid can be scrolled without a pointer (axe: scrollable-region-focusable). */}
+      <section aria-label="Time grid values" tabIndex={0} className="max-h-96 overflow-auto">
         <table className="w-full font-mono text-xs tabular-nums" data-testid="timeline-matrix">
           <thead className="sticky top-0 bg-panel text-[10px] uppercase tracking-wider text-muted">
             <tr>
@@ -72,7 +73,7 @@ export function TimelineMatrix({
             </tr>
           </tfoot>
         </table>
-      </div>
+      </section>
     </div>
   );
 }
