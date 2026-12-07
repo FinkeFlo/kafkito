@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/Input";
 import { useFieldError } from "@/components/ui/FieldError";
 import { Timestamp } from "@/components/ui/Timestamp";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { templateValue } from "@/lib/produce-template";
 import { useCluster } from "@/lib/use-cluster";
 import { StatusBox } from "@/components/ui/StatusIcon";
 import { messageKeys, messageQueries } from "@/lib/queries/messages";
@@ -136,11 +137,11 @@ function ProduceSection({
       });
       const latest = candidates[0];
 
-      setKey(latest.key ?? "");
-      const v = latest.value ?? "";
       // Keep the original bytes: re-indenting inflates the payload, which can
       // push it past the 64 KB preview limit and turns the JSON tree off for
       // the produced record. "Prettify" stays available for manual use.
+      const v = await templateValue(cluster, topic, latest);
+      setKey(latest.key ?? "");
       setValue(v);
       setValueFormat(looksLikeJSON(v) ? "json" : "text");
       const hdrs = latest.headers
