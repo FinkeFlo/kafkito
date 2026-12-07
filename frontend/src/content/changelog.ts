@@ -51,6 +51,18 @@ export const MAX_CHANGELOG_DESCRIPTION_LENGTH = 160;
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.5.0",
+    date: "2026-12-07",
+    items: [
+      {
+        type: "feature",
+        title: "Timeline: compare message volume with up to 6 other topics",
+        description:
+          "Same range for all topics, as small multiples or one overlay, with a grid of counts per slot.",
+      },
+    ],
+  },
+  {
     version: "1.4.0",
     date: "2026-10-19",
     items: [
