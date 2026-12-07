@@ -74,10 +74,16 @@ describe("SearchablePicker", () => {
     expect(onSelect).toHaveBeenCalledWith({ name: "sales.qas.v1" });
   });
 
-  it("selects on click", async () => {
+  it("selects on click inside a focusable ancestor", async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
-    render(<Picker onSelect={onSelect} />);
+    // Without preventDefault on mousedown, focus would move to this ancestor
+    // and the popover would close before the click.
+    render(
+      <div tabIndex={-1}>
+        <Picker onSelect={onSelect} />
+      </div>,
+    );
 
     await user.click(screen.getByRole("button", { name: "Pick one" }));
     await user.click(screen.getByRole("option", { name: "payments.v1" }));
