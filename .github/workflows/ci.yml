@@ -87,25 +87,39 @@ jobs:
 
   docker-build:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      # Writes the layer cache to GHCR; only pushes to main export it.
+      packages: write
     strategy:
       matrix:
         build_tags: ["", "btp"]
+    env:
+      # The layers (about 2.4 GB per variant with mode=max) live in GHCR, so
+      # they don't count against the 10 GB Actions cache of the repository.
+      # A separate package keeps the release images in ghcr.io/finkeflo/kafkito
+      # free of cache tags.
+      CACHE_REF: ghcr.io/finkeflo/kafkito-buildcache:${{ matrix.build_tags || 'default' }}
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v7
         with:
           context: .
           build-args: BUILD_TAGS=${{ matrix.build_tags }}
           tags: kafkito:ci-${{ matrix.build_tags || 'default' }}
           push: false
-          # One cache scope per variant so they don't evict each other.
-          # Only main writes the cache; pull requests read main's entries.
-          # With mode=max every PR stored about 2.4 GB of its own layers and
-          # pushed the repository past the 10 GB Actions cache limit.
-          # ignore-error: a failed cache export must not fail the build.
-          cache-from: type=gha,scope=docker-${{ matrix.build_tags || 'default' }}
-          cache-to: ${{ github.event_name == 'push' && format('type=gha,mode=max,ignore-error=true,scope=docker-{0}', matrix.build_tags || 'default') || '' }}
+          # One cache tag per variant so they don't overwrite each other.
+          # Only main writes the cache; pull requests read main's layers, so a
+          # PR can't pollute it. ignore-error: a failed cache export must not
+          # fail the build.
+          cache-from: type=registry,ref=${{ env.CACHE_REF }}
+          cache-to: ${{ github.event_name == 'push' && format('type=registry,ref={0},mode=max,ignore-error=true', env.CACHE_REF) || '' }}
 
   # Lints the workflows and the local setup action (`make actionlint`).
   actionlint:
