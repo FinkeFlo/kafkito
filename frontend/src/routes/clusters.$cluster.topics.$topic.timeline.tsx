@@ -19,7 +19,6 @@ function presetToMs(preset: Preset): number {
       return HOUR_MS * 24;
     case "30d":
       return DAY_MS * 30;
-    case "7d":
     default:
       return DAY_MS * 7;
   }

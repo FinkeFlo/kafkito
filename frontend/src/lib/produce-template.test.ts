@@ -20,7 +20,7 @@ describe("templateValue", () => {
   });
 
   it("fetches the full value for a truncated record", async () => {
-    const full = '{"big":"ä' + "x".repeat(10) + '"}';
+    const full = `{"big":"ä${"x".repeat(10)}"}`;
     const fetchFull = vi
       .fn()
       .mockResolvedValue(btoa(String.fromCharCode(...new TextEncoder().encode(full))));
