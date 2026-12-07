@@ -51,4 +51,29 @@ test.describe("Message timeline", () => {
       countLabels.filter({ hasText: new RegExp(`^${FIXTURE_LARGEST_SLOT_COUNT}$`) }),
     ).toBeVisible();
   });
+
+  test("compares with a second topic on the same cluster", async ({ page }) => {
+    const other = "e2e-walk-large";
+    await page.goto(
+      `/clusters/${encodeURIComponent(CLUSTER)}/topics/${encodeURIComponent(TOPIC)}/timeline`,
+    );
+
+    await page.getByRole("button", { name: "Compare" }).click();
+    await page.getByLabel("Add topic to comparison").selectOption(other);
+    await expect(page).toHaveURL(new RegExp(`compare=${other}`));
+
+    // One panel per topic, and one matrix column per topic.
+    await expect(page.getByRole("img", { name: /message count per time slot for/i })).toHaveCount(
+      2,
+    );
+    await expect(
+      page.getByTestId("timeline-matrix").getByRole("columnheader", { name: other }),
+    ).toBeVisible();
+
+    await page.getByRole("radio", { name: "Overlay" }).check({ force: true });
+    await expect(page.getByTestId("timeline-series")).toHaveCount(2);
+
+    await page.getByRole("button", { name: `Remove ${other} from comparison` }).click();
+    await expect(page.getByTestId("timeline-chart")).toHaveCount(1);
+  });
 });

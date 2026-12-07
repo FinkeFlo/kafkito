@@ -160,7 +160,8 @@ In topic detail **Timeline**, you get a bar chart and time grid with approximate
 1. Open **Topics → Topic-Name → Timeline**.  
 2. Select range preset (`Last 24 hours`, `Last 7 days`, `Last 30 days`).  
 3. Optionally scope a specific partition.  
-4. Inspect bars and the time grid to see when traffic peaked.
+4. Inspect bars and the time grid to see when traffic peaked.  
+5. To compare with other topics on the same cluster, click **Compare** (top right) and use **+ Add topic** (up to 6). All topics share the same range and slots. Switch between **Small multiples** and **Overlay**, choose a **Shared scale** (absolute volume) or **Per topic** (shape), or **Normalize** to show each topic as a percentage of its own peak. The time grid then shows one column per topic plus a total row. Partition filtering is off while comparing; the list is kept in the URL, so the link can be shared.
 
 **When should I use this?**  
 Use it to answer “when did traffic increase/decrease?” before digging into individual records.
