@@ -99,7 +99,7 @@ export function ClusterPill({ className }: { className?: string }) {
       popoverLabel="Select cluster"
       searchLabel="Filter clusters"
       searchPlaceholder="Filter clusters…"
-      listLabel="Clusters"
+      listLabel="Select cluster"
       emptyText="No clusters match."
       title="Switch cluster"
       renderFooter={(close) => (
