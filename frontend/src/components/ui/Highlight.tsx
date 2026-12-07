@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { HighlightRange } from "@/lib/fuzzy";
 
 export interface HighlightProps {
