@@ -411,7 +411,7 @@ type CopyRequest struct {
 	// DestCluster Name of a server-configured destination cluster. Mutually exclusive with `dest_cluster_config`.
 	DestCluster *string `json:"dest_cluster,omitempty"`
 
-	// DestClusterConfig Ad-hoc ("private") cluster definition supplied per request instead of from the server config — the same JSON the `X-Kafkito-Cluster` header carries (base64-encoded there). Broker and Schema Registry hosts are subject to the server's outbound-host (SSRF) policy. A definition that violates it or fails validation gets a 400 whose message names the field (a broker by its 1-based position) and a fixed reason, never the submitted value.
+	// DestClusterConfig Ad-hoc ("private") destination cluster, same shape the `X-Kafkito-Cluster` header carries. Mutually exclusive with `dest_cluster`. Subject to `private_clusters.mode`; once allowed, RBAC does not apply to the destination.
 	DestClusterConfig *ClusterConfig `json:"dest_cluster_config,omitempty"`
 
 	// DestTopic Destination topic. Must already exist.

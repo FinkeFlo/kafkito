@@ -246,15 +246,16 @@ func describeRequestError(re *openapi3filter.RequestError) string {
 // description of the violated rule, derived from the schema only.
 //
 // OpenAPI 3.1 documents are validated with a JSON Schema 2020-12 validator
-// whose errors carry no schema, only a message (see splitSchemaReason),
-// with nested causes as a MultiError. Since kin-openapi 0.151 they also name
-// the failing keyword in SchemaField, so the missing Schema is what tells
-// them apart from the built-in validator's errors. The detail embeds the
-// offending value, so only its keyword is recognised and the rule is rebuilt
-// from the parts that stem from the schema.
+// whose errors are described by a message (see splitSchemaReason), with
+// nested causes as a MultiError. Since kin-openapi 0.151 they also name the
+// failing keyword in SchemaField and since 0.153 they carry a Schema, so
+// only the message format tells them apart from the built-in validator's
+// errors (see isJSONSchema2020Error). The detail embeds the offending
+// value, so only its keyword is recognised and the rule is rebuilt from the
+// parts that stem from the schema.
 func describeSchemaError(se *openapi3.SchemaError) (string, string) {
 	se = innermostSchemaError(se)
-	if se.SchemaField != "" && se.Schema != nil {
+	if !isJSONSchema2020Error(se) {
 		return jsonPointer(se.JSONPointer()), describeSchemaField(se)
 	}
 	ptr, detail := splitSchemaReason(se.Reason)
@@ -279,6 +280,15 @@ func innermostSchemaError(se *openapi3.SchemaError) *openapi3.SchemaError {
 		se = next
 	}
 	return se
+}
+
+// isJSONSchema2020Error reports whether an innermost schema error comes from
+// the JSON Schema 2020-12 validator: its reason has one of the formats that
+// splitSchemaReason parses, which the built-in validator never produces.
+func isJSONSchema2020Error(se *openapi3.SchemaError) bool {
+	return strings.HasPrefix(se.Reason, "jsonschema validation failed") ||
+		strings.HasPrefix(se.Reason, `error at "`) ||
+		strings.HasPrefix(se.Reason, "at '")
 }
 
 // splitSchemaReason splits a JSON Schema 2020-12 validator message into the
