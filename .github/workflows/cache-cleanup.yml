@@ -1,0 +1,26 @@
+name: Cache cleanup
+
+# Deletes the Actions caches of a pull request once it is closed or merged.
+# GitHub would only evict them after seven days without access, and until
+# then they count against the 10 GB cache limit of the repository.
+#
+# pull_request_target so that fork PRs get a token that may delete caches.
+# The job checks out no code and runs nothing from the pull request; the only
+# input is the PR number.
+on:
+  pull_request_target:
+    types: [closed]
+
+permissions:
+  actions: write
+
+jobs:
+  delete-pr-caches:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Delete the caches of the pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          PR_REF: refs/pull/${{ github.event.pull_request.number }}/merge
+        run: gh cache delete --all --ref "$PR_REF" --succeed-on-no-caches
