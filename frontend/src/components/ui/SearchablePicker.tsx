@@ -171,8 +171,8 @@ export function SearchablePicker<T>({
           aria-label={popoverLabel}
           onKeyDown={onEscape}
           onBlur={(e) => {
-            // Close when Tab or a click moves focus elsewhere; a null target is a
-            // click on a non-focusable option, which the mousedown handler covers.
+            // Close when Tab or a click moves focus elsewhere; clicks that leave no
+            // focus target (null) are covered by the document mousedown handler.
             const next = e.relatedTarget;
             if (next && !e.currentTarget.contains(next) && next !== triggerRef.current)
               close(false);
@@ -216,6 +216,10 @@ export function SearchablePicker<T>({
             id={listId}
             role="listbox"
             aria-label={listLabel}
+            // Keep focus in the search input: otherwise mousedown on an option moves
+            // focus to a focusable ancestor outside the popover and onBlur closes it
+            // before the click lands.
+            onMouseDown={(e) => e.preventDefault()}
             className="max-h-64 space-y-0.5 overflow-y-auto"
           >
             {visible.map((item, i) => {
