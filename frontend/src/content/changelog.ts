@@ -51,6 +51,17 @@ export const MAX_CHANGELOG_DESCRIPTION_LENGTH = 160;
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.5.2",
+    date: "2026-12-10",
+    items: [
+      {
+        type: "fix",
+        title: "Timeline compare: long topic names are no longer cut off",
+        description: "The topic picker opens in a dialog and wraps names instead of truncating.",
+      },
+    ],
+  },
+  {
     version: "1.5.1",
     date: "2026-12-07",
     items: [
