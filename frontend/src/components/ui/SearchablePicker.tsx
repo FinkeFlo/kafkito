@@ -1,6 +1,7 @@
 import { clsx } from "clsx";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useFuzzy, type HighlightRange } from "@/lib/fuzzy";
+import { Modal } from "./Modal";
 import { SearchInput } from "./SearchInput";
 
 export interface PickerOptionState {
@@ -40,6 +41,11 @@ export interface SearchablePickerProps<T> {
   /** Rendered under the list; call `close` to dismiss the popover. */
   renderFooter?: (close: () => void) => ReactNode;
   className?: string;
+  /**
+   * `modal` shows the picker in a centered dialog so long option labels fit;
+   * `popover` (default) anchors a small panel to the trigger.
+   */
+  presentation?: "popover" | "modal";
 }
 
 export function SearchablePicker<T>({
@@ -62,7 +68,9 @@ export function SearchablePicker<T>({
   title,
   renderFooter,
   className,
+  presentation = "popover",
 }: SearchablePickerProps<T>) {
+  const asModal = presentation === "modal";
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIdx, setActiveIdx] = useState(0);
@@ -93,7 +101,7 @@ export function SearchablePicker<T>({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: close only touches state setters and a ref
   useEffect(() => {
-    if (!open) return;
+    if (!open || asModal) return;
     const onClick = (e: MouseEvent) => {
       const target = e.target as Node;
       if (!popoverRef.current?.contains(target) && !triggerRef.current?.contains(target)) {
@@ -102,7 +110,7 @@ export function SearchablePicker<T>({
     };
     document.addEventListener("mousedown", onClick);
     return () => document.removeEventListener("mousedown", onClick);
-  }, [open]);
+  }, [open, asModal]);
 
   useEffect(() => {
     if (open) searchRef.current?.focus();
@@ -141,6 +149,86 @@ export function SearchablePicker<T>({
     close(true);
   };
 
+  const panel = (
+    <>
+      {title && (
+        <div className="px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
+          {title}
+        </div>
+      )}
+      <SearchInput
+        value={query}
+        onChange={(q) => {
+          setQuery(q);
+          setActiveIdx(0);
+        }}
+        placeholder={searchPlaceholder}
+        ariaLabel={searchLabel}
+        count={{ visible: visible.length, total: items.length }}
+        shortcut={false}
+        className="mb-1 h-8 min-w-0 flex-none bg-subtle px-2"
+        inputRef={searchRef}
+        inputProps={{
+          role: "combobox",
+          "aria-expanded": true,
+          "aria-controls": listId,
+          "aria-autocomplete": "list",
+          "aria-activedescendant": visible.length ? optionId(active) : undefined,
+          onKeyDown: onSearchKeyDown,
+        }}
+      />
+      <div role="status" aria-live="polite" className="px-2 text-[11px] text-muted">
+        {visible.length === 0 ? (
+          <p className="pb-1">{emptyText}</p>
+        ) : (
+          filtering && <span className="sr-only">{`${visible.length} of ${items.length}`}</span>
+        )}
+      </div>
+      <div
+        id={listId}
+        role="listbox"
+        aria-label={listLabel}
+        // Keep focus in the search input: otherwise mousedown on an option moves
+        // focus to a focusable ancestor outside the popover and onBlur closes it
+        // before the click lands.
+        onMouseDown={(e) => e.preventDefault()}
+        className={clsx("space-y-0.5 overflow-y-auto", asModal ? "max-h-[60vh]" : "max-h-64")}
+      >
+        {visible.map((item, i) => {
+          const selected = isSelected?.(item) ?? false;
+          return (
+            // Focus stays in the search input (aria-activedescendant); keys are handled there.
+            // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled on the combobox input
+            // biome-ignore lint/a11y/useFocusableInteractive: options are reached via aria-activedescendant
+            <div
+              key={getKey(item)}
+              id={optionId(i)}
+              role="option"
+              aria-selected={isSelected ? selected : i === active}
+              onMouseMove={() => setActiveIdx(i)}
+              onClick={() => choose(item)}
+              className={clsx(
+                "flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-text transition-colors",
+                i === active ? "bg-hover" : selected && "bg-accent-subtle",
+              )}
+            >
+              {renderOption(item, {
+                active: i === active,
+                selected,
+                rangesFor: (key) => fuzzy.rangesFor(item, key),
+              })}
+            </div>
+          );
+        })}
+      </div>
+      {renderFooter && (
+        <div className="mt-1.5 border-t border-border pt-1.5">
+          {renderFooter(() => close(true))}
+        </div>
+      )}
+    </>
+  );
+
   return (
     <div className={clsx("relative inline-flex", className)}>
       <button
@@ -157,13 +245,18 @@ export function SearchablePicker<T>({
         aria-describedby={describedBy}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-controls={open ? `${baseId}-popover` : undefined}
+        aria-controls={open && !asModal ? `${baseId}-popover` : undefined}
         className={triggerClassName}
       >
         {renderTrigger()}
       </button>
 
-      {open && (
+      {open && asModal && (
+        <Modal open onClose={() => close(true)} title={popoverLabel} size="lg">
+          {panel}
+        </Modal>
+      )}
+      {open && !asModal && (
         <div
           ref={popoverRef}
           id={`${baseId}-popover`}
@@ -179,81 +272,7 @@ export function SearchablePicker<T>({
           }}
           className="absolute right-0 top-full z-30 mt-2 w-80 rounded-xl border border-border bg-panel p-1.5 shadow-xl"
         >
-          {title && (
-            <div className="px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-muted">
-              {title}
-            </div>
-          )}
-          <SearchInput
-            value={query}
-            onChange={(q) => {
-              setQuery(q);
-              setActiveIdx(0);
-            }}
-            placeholder={searchPlaceholder}
-            ariaLabel={searchLabel}
-            count={{ visible: visible.length, total: items.length }}
-            shortcut={false}
-            className="mb-1 h-8 min-w-0 flex-none bg-subtle px-2"
-            inputRef={searchRef}
-            inputProps={{
-              role: "combobox",
-              "aria-expanded": true,
-              "aria-controls": listId,
-              "aria-autocomplete": "list",
-              "aria-activedescendant": visible.length ? optionId(active) : undefined,
-              onKeyDown: onSearchKeyDown,
-            }}
-          />
-          <div role="status" aria-live="polite" className="px-2 text-[11px] text-muted">
-            {visible.length === 0 ? (
-              <p className="pb-1">{emptyText}</p>
-            ) : (
-              filtering && <span className="sr-only">{`${visible.length} of ${items.length}`}</span>
-            )}
-          </div>
-          <div
-            id={listId}
-            role="listbox"
-            aria-label={listLabel}
-            // Keep focus in the search input: otherwise mousedown on an option moves
-            // focus to a focusable ancestor outside the popover and onBlur closes it
-            // before the click lands.
-            onMouseDown={(e) => e.preventDefault()}
-            className="max-h-64 space-y-0.5 overflow-y-auto"
-          >
-            {visible.map((item, i) => {
-              const selected = isSelected?.(item) ?? false;
-              return (
-                // Focus stays in the search input (aria-activedescendant); keys are handled there.
-                // biome-ignore lint/a11y/useKeyWithClickEvents: keyboard handled on the combobox input
-                // biome-ignore lint/a11y/useFocusableInteractive: options are reached via aria-activedescendant
-                <div
-                  key={getKey(item)}
-                  id={optionId(i)}
-                  role="option"
-                  aria-selected={isSelected ? selected : i === active}
-                  onMouseMove={() => setActiveIdx(i)}
-                  onClick={() => choose(item)}
-                  className={clsx(
-                    "flex cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-text transition-colors",
-                    i === active ? "bg-hover" : selected && "bg-accent-subtle",
-                  )}
-                >
-                  {renderOption(item, {
-                    active: i === active,
-                    selected,
-                    rangesFor: (key) => fuzzy.rangesFor(item, key),
-                  })}
-                </div>
-              );
-            })}
-          </div>
-          {renderFooter && (
-            <div className="mt-1.5 border-t border-border pt-1.5">
-              {renderFooter(() => close(true))}
-            </div>
-          )}
+          {panel}
         </div>
       )}
     </div>

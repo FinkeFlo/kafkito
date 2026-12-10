@@ -23,7 +23,7 @@ export function TopicPicker({
       getKey={(t) => t.name}
       onSelect={(t) => onAdd(t.name)}
       renderOption={(t, { rangesFor }) => (
-        <span className="min-w-0 flex-1 truncate font-mono text-[13px]">
+        <span className="min-w-0 flex-1 break-all font-mono text-[13px]">
           <Highlight text={t.name} ranges={rangesFor("name")} />
         </span>
       )}
@@ -37,6 +37,7 @@ export function TopicPicker({
       triggerClassName="inline-flex h-9 cursor-pointer items-center justify-between gap-2 rounded-md border border-border bg-panel pl-3 pr-2 text-xs text-text transition-colors hover:bg-hover aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:hover:bg-panel"
       disabled={disabled}
       describedBy={describedBy}
+      presentation="modal"
       popoverLabel="Add topic to comparison"
       searchLabel="Search topics to compare"
       searchPlaceholder="Search topics…"

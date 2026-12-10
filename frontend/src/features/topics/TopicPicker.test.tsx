@@ -19,4 +19,17 @@ describe("TopicPicker", () => {
     await user.keyboard("{Enter}");
     expect(onAdd).toHaveBeenCalledWith("sales.qas.v1");
   });
+
+  it("shows the picker in a modal dialog and closes it with Escape", async () => {
+    const user = userEvent.setup();
+    render(<TopicPicker candidates={["orders.v1"]} onAdd={vi.fn()} />);
+
+    await user.click(screen.getByRole("button", { name: "Add topic to comparison" }));
+    expect(screen.getByRole("dialog", { name: "Add topic to comparison" })).toHaveAttribute(
+      "aria-modal",
+      "true",
+    );
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 });
