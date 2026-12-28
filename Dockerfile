@@ -6,7 +6,7 @@
 # Pin to BUILDPLATFORM (host arch) so Bun runs natively. The frontend
 # dist is platform-independent JS/CSS, so building on the build host
 # avoids the well-known Bun-under-QEMU hang during cross-builds.
-FROM --platform=$BUILDPLATFORM oven/bun:1.4-alpine AS frontend
+FROM --platform=$BUILDPLATFORM oven/bun:1.5-alpine AS frontend
 WORKDIR /app
 COPY frontend/package.json frontend/bun.lock* frontend/bun.lockb* ./
 RUN bun install --frozen-lockfile || bun install
